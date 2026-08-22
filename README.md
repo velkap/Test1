@@ -19,3 +19,15 @@ Then visit `http://localhost:8080`.
 - Light/dark theme aware, responsive layout.
 
 Files: `index.html`, `styles.css`, `app.js`.
+
+### Tests
+
+End-to-end tests use [Playwright](https://playwright.dev/):
+
+```
+npm install
+npx playwright install --with-deps chromium
+npm test
+```
+
+CI runs the same suite on every push and pull request (see `.github/workflows/ci.yml`).

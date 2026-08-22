@@ -1,0 +1,12 @@
+{
+  "name": "test1",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tasks & Reminders summary dashboard",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.47.0"
+  }
+}
