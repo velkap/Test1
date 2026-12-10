@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tasks &amp; Reminders Dashboard</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1>Tasks &amp; Reminders</h1>
+      <p class="subtitle">Your summary dashboard</p>
+    </header>
+
+    <section class="summary-grid" id="summaryGrid">
+      <div class="stat-card" data-filter="all">
+        <span class="stat-value" id="statTotal">0</span>
+        <span class="stat-label">Total</span>
+      </div>
+      <div class="stat-card overdue" data-filter="overdue">
+        <span class="stat-value" id="statOverdue">0</span>
+        <span class="stat-label">Overdue</span>
+      </div>
+      <div class="stat-card today" data-filter="today">
+        <span class="stat-value" id="statToday">0</span>
+        <span class="stat-label">Due Today</span>
+      </div>
+      <div class="stat-card upcoming" data-filter="upcoming">
+        <span class="stat-value" id="statUpcoming">0</span>
+        <span class="stat-label">Upcoming</span>
+      </div>
+      <div class="stat-card done" data-filter="done">
+        <span class="stat-value" id="statDone">0</span>
+        <span class="stat-label">Completed</span>
+      </div>
+    </section>
+
+    <section class="add-panel">
+      <form id="addForm" class="add-form">
+        <input type="text" id="titleInput" placeholder="New task or reminder…" required maxlength="200" />
+        <input type="date" id="dateInput" />
+        <input type="time" id="timeInput" />
+        <select id="typeInput">
+          <option value="task">Task</option>
+          <option value="reminder">Reminder</option>
+        </select>
+        <select id="priorityInput">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+        <button type="submit">Add</button>
+      </form>
+    </section>
+
+    <section class="board">
+      <div class="board-toolbar">
+        <div class="filters" id="filterTabs">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="overdue">Overdue</button>
+          <button class="filter-btn" data-filter="today">Today</button>
+          <button class="filter-btn" data-filter="upcoming">Upcoming</button>
+          <button class="filter-btn" data-filter="done">Completed</button>
+        </div>
+        <button id="clearDoneBtn" class="ghost-btn">Clear completed</button>
+      </div>
+
+      <ul id="itemList" class="item-list"></ul>
+      <p id="emptyState" class="empty-state" hidden>Nothing here — add a task or reminder above.</p>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
