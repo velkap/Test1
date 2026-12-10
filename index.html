@@ -106,7 +106,7 @@ input[type=checkbox].amber{border-color:var(--amber)}input[type=checkbox].amber:
 .circ.on{background:var(--c,var(--purple));color:#fff}
 /* action rows */
 .ahead{display:none}
-.arow{display:grid;gap:6px 10px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line);background:#fff;grid-template-columns:1fr auto auto auto;grid-template-areas:"ref ref dots chk" "text text text x" "owner stake stake stake" "due due due due"}
+.arow{display:grid;gap:6px 10px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line);background:#fff;grid-template-columns:1fr auto auto auto;grid-template-areas:"ref ref dots chk" "text text text x" "owner stake stake stake" "due due due due" "tags tags tags tags"}
 .arow:nth-child(even){background:var(--tint)}
 .arow .ref{grid-area:ref;font-weight:800;font-size:13px;color:var(--slate)}
 .arow .a-text{grid-area:text;font-weight:600}
@@ -114,7 +114,7 @@ input[type=checkbox].amber{border-color:var(--amber)}input[type=checkbox].amber:
 .arow .dots{grid-area:dots}.arow .chk{grid-area:chk}.arow .x{grid-area:x}
 .arow.st-done .a-text{text-decoration:line-through;color:var(--mut)}
 .alist{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
-.wrow{display:grid;gap:6px 10px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line);background:#fff;grid-template-columns:1fr auto auto;grid-template-areas:"who ref x" "text text text" "asked due due" "chased chased dots"}
+.wrow{display:grid;gap:6px 10px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line);background:#fff;grid-template-columns:1fr auto auto;grid-template-areas:"who ref x" "text text text" "asked due due" "chased chased dots" "tags tags tags"}
 .wrow:nth-child(even){background:var(--tint)}
 .wrow .w-who{grid-area:who;font-weight:700}.wrow .ref{grid-area:ref;font-weight:800;font-size:13px;color:var(--slate)}
 .wrow .a-text{grid-area:text}.wrow .w-asked{grid-area:asked}.wrow .a-due{grid-area:due}
@@ -124,16 +124,26 @@ input[type=checkbox].amber{border-color:var(--amber)}input[type=checkbox].amber:
 .fl input{text-transform:none;letter-spacing:0;font-weight:400}
 input.od{color:var(--coral);font-weight:700}
 @media(min-width:760px){
-  .arow{grid-template-columns:64px 1fr 1fr 170px 112px 32px 34px;grid-template-areas:"ref text text text dots chk x" ". owner stake due due . ."}
-  .wrow{grid-template-columns:150px 1fr 1fr 170px 112px 34px;grid-template-areas:"who text text text ref x" "asked due chased chased dots dots"}
+  .arow{grid-template-columns:64px 1fr 1fr 170px 112px 32px 34px;grid-template-areas:"ref text text text dots chk x" ". owner stake due due . ." ". tags tags tags tags tags tags"}
+  .wrow{grid-template-columns:150px 1fr 1fr 170px 112px 34px;grid-template-areas:"who text text text ref x" "asked due chased chased dots dots" "tags tags tags tags tags tags"}
 }
 @media(min-width:1360px){
   .fl span{display:none}
   .ahead{display:grid;background:var(--navy);color:#fff;font-size:10px;letter-spacing:.8px;text-transform:uppercase;font-weight:800;padding:9px 8px;gap:10px;grid-template-columns:70px 1fr 120px 130px 138px 112px 32px 34px}
-  .arow{grid-template-columns:70px 1fr 120px 130px 138px 112px 32px 34px;grid-template-areas:"ref text owner stake due dots chk x"}
+  .arow{grid-template-columns:70px 1fr 120px 130px 138px 112px 32px 34px;grid-template-areas:"ref text owner stake due dots chk x" ". tags tags tags tags tags tags tags"}
   .ahead.w,.wrow{grid-template-columns:130px 1fr 62px 138px 138px 120px 112px 34px}
-  .wrow{grid-template-areas:"who text ref asked due chased dots x"}
+  .wrow{grid-template-areas:"who text ref asked due chased dots x" ". tags tags tags tags tags tags tags"}
 }
+/* tags */
+.tagrow{grid-area:tags;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip.fn{background:#E4E8F4;border-color:var(--slate);color:var(--navy)}
+.addtag{background:#fff;border-style:dashed;color:var(--mut);min-height:30px;padding:3px 12px}
+.sheetbg{position:fixed;inset:0;background:rgba(27,42,78,.45);z-index:60}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:61;background:#fff;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + var(--sab));max-height:80vh;overflow-y:auto;max-width:640px;margin:0 auto;box-shadow:0 -6px 30px rgba(0,0,0,.25)}
+.sheet .pick{min-height:40px;padding:6px 14px;font-size:14px;margin:0 8px 8px 0;background:#fff}
+.sheet .pick.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.sheet .pick.on.purple{background:var(--purple);border-color:var(--purple)}
+.task .tagrow,.item .tagrow{margin:2px 0 6px 36px}
 /* today */
 .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;border-top:4px solid var(--c,var(--navy))}
 .stat b{display:block;font-size:28px;line-height:1.1}.stat span{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--mut);font-weight:700}
@@ -285,6 +295,7 @@ a.stat{display:block}
   <nav class="tabs" id="tabs"></nav>
 </div>
 <div id="toast"></div>
+<div id="sheet"></div>
 <datalist id="owners"></datalist>
 <datalist id="stakes"></datalist>
 <input type="file" id="file" accept="application/json,.json" hidden>
@@ -320,7 +331,7 @@ const addQ=(q,n)=>{let[y,k]=q.split('-Q').map(Number);k+=n;while(k>4){k-=4;y++}w
 /* ---------- state ---------- */
 const COLORS=['#F5A623','#7B68EE','#5CB85C','#E8654A','#2E4373'];
 function defaults(){return{v:1,name:'Dave',year:new Date().getFullYear(),nextNo:1,nextA:1,
-  goals:{},ideal:{},meetings:[],actions:[],stakeholders:[],dayNotes:{},weeks:{},habits:{},projects:[],ideas:[]}}
+  tagDefs:{fn:['Base Rate','RFR','Lombard','Invoice Fin','Trade','Supply Chain','Recs','Reg','PBM','Change'],oth:['ILCO','India Board','Product','Mike LT','Sapna LT','Sapna']},goals:{},ideal:{},meetings:[],actions:[],stakeholders:[],dayNotes:{},weeks:{},habits:{},projects:[],ideas:[]}}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY));return Object.assign(defaults(),r||{})}catch(e){return defaults()}}
 let S=load();
 let saveT;
@@ -334,7 +345,7 @@ function post(p,v){ // side effects of edits
   const m=p.match(/^actions\.(\d+)\.status$/);
   if(m){const a=S.actions[+m[1]];if(v==='done')a.closed=today();else delete a.closed}
 }
-const UI={q:qOf(today()),mk:mkOf(today()),day:today(),wk:monOf(today()),hk:mkOf(today()),rk:monOf(today()),brush:1,mf:'',af:'open',aq:'',wf:'open',pf:'',focus:null};
+const UI={q:qOf(today()),mk:mkOf(today()),day:today(),wk:monOf(today()),hk:mkOf(today()),rk:monOf(today()),brush:1,mf:'',af:'open',aq:'',wf:'open',pf:'',tf:'',sheet:null,focus:null};
 
 /* ---------- ensure helpers ---------- */
 function ensureWeek(wk){const w=S.weeks[wk]||(S.weeks[wk]={});
@@ -366,6 +377,10 @@ const I=(p,o={})=>`<input${o.t?` type="${o.t}"`:''} class="${o.c||''}" data-p="$
 const T=(p,o={})=>`<textarea class="${o.c||''}" data-p="${p}" rows="${o.rows||3}" placeholder="${esc(o.ph||'')}">${esc(gp(p))}</textarea>`;
 const C=(p,o={})=>`<input type="checkbox" class="${o.c||''}" data-p="${p}"${gp(p)?' checked':''}${o.r?' data-r="1"':''} aria-label="${esc(o.al||'done')}">`;
 const SEL=(p,opts,o={})=>`<select data-p="${p}"${o.r?' data-r="1"':''} class="${o.c||''}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(gp(p)||'')===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+const tagKind=t=>S.tagDefs.oth.includes(t)?'purple':'fn';
+const TG=p=>{const a=gp(p)||[];return`<div class="tagrow">${a.map(t=>`<span class="chip ${tagKind(t)}">${esc(t)}</span>`).join('')}<button class="chip addtag" data-a="tagPick" data-p="${p}">${a.length?'✎ Edit tags':'+ Tag'}</button></div>`};
+const tagOk=a=>!UI.tf||(UI.tf==='__none'?!(a.tags&&a.tags.length):(a.tags||[]).includes(UI.tf));
+const tagSel=()=>`<select id="tagfilter" style="width:auto;min-width:130px"><option value="">All tags</option><option value="__none"${UI.tf==='__none'?' selected':''}>Untagged</option>${['fn','oth'].map(g=>`<optgroup label="${g==='fn'?'Function':'Other'}">${S.tagDefs[g].map(t=>`<option${UI.tf===t?' selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select>`;
 const dots=(p,v)=>[['prog','In progress'],['block','Blocked'],['done','Done']].map(([s,l])=>`<button class="dot ${s}${v===s?' on':''}" data-a="set" data-p="${p}" data-v="${s}" aria-label="${l}" title="${l}"></button>`).join('');
 const rag=(p,v)=>[['r','Red'],['a','Amber'],['g','Green']].map(([s,l])=>`<button class="dot ${s}${v===s?' on':''}" data-a="set" data-p="${p}" data-v="${v===s?'':s}" aria-label="${l}"></button>`).join('');
 const ICONS={
@@ -411,7 +426,7 @@ V.today=()=>{
   const tasks=(W.days[t]||[]).map((x,i)=>[x,i]).filter(([x])=>x.t);
   const hr=new Date().getHours(),greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
   const list=(arr,fn)=>arr.length?arr.map(fn).join(''):'';
-  const aItem=([a,i])=>`<div class="item"><button class="chk" data-a="doneAct" data-i="${i}" aria-label="Mark done">✓</button><div class="tx"><b>${esc(a.text||'(untitled)')}</b><small>${esc(a.ref)}${a.due?' · due '+fShort(a.due):''}${isMine(a.owner)?'':' · '+esc(a.owner)}</small></div></div>`;
+  const aItem=([a,i])=>`<div class="item"><button class="chk" data-a="doneAct" data-i="${i}" aria-label="Mark done">✓</button><div class="tx"><b>${esc(a.text||'(untitled)')}</b><small>${esc(a.ref)}${a.due?' · due '+fShort(a.due):''}${isMine(a.owner)?'':' · '+esc(a.owner)}${(a.tags&&a.tags.length)?' · '+a.tags.map(esc).join(', '):''}</small></div></div>`;
   return{t:`${S.name}'s Action Organiser`,s:fLong(t),
   r:`<button class="btn amber sm" data-a="newMeeting">+ Meeting</button>`,
   h:`
@@ -428,6 +443,8 @@ V.today=()=>{
     <a class="stat" style="--c:var(--navy)" href="#/actions" data-a="afilter" data-v="open"><b>${mine.length}</b><span>My open actions</span></a>
     <a class="stat" style="--c:var(--purple)" href="#/waiting"><b>${oth.length}</b><span>Waiting on others</span></a>
   </div>
+  <div class="card"><div class="hd"><h3>Open actions by function / tag</h3><a class="chip" href="#/actions" data-a="tagfilter" data-v="">All</a></div>
+    <div class="row wrap">${[...S.tagDefs.fn,...S.tagDefs.oth].map(t=>[t,S.actions.filter(a=>a.status!=='done'&&(a.tags||[]).includes(t)).length]).filter(x=>x[1]).map(([t,n])=>`<a class="chip ${tagKind(t)}" href="#/actions" data-a="tagfilter" data-v="${esc(t)}">${esc(t)} · ${n}</a>`).join('')||'<span class="empty">Tag actions with a function and they will be counted here.</span>'}</div></div>
   <div class="grid g2">
    <div>
     <div class="card"><div class="hd"><h3>Today's meetings</h3><button class="btn sm ghost" data-a="newMeeting">+ Add</button></div>
@@ -536,7 +553,7 @@ V.week=()=>{
    return`<div class="daybox${i>4?' we':''}${d===t?' td':''}"><div class="dl">${nm}<small>${fShort(d)}</small></div><div class="db">
     ${ms.map(m=>`<a class="chip amber" href="#/meetings/${m.no}" style="margin:0 4px 6px 0">${m.key?'★ ':''}M${m.no} ${esc(m.time||'')} ${esc(m.title||'')}</a>`).join('')}
     ${ac.map(a=>`<span class="chip" style="margin:0 4px 6px 0" title="Action due">${esc(a.ref)} ${esc(a.text.slice(0,28))}</span>`).join('')}
-    ${tasks.map((x,j)=>`<div class="task${x.done?' done':''}">${C(`weeks.${wk}.days.${d}.${j}.done`,{c:'amber',r:1})}${I(`weeks.${wk}.days.${d}.${j}.t`,{t:'text',ph:'Task'})}<button class="x" data-a="delTask" data-d="${d}" data-j="${j}" aria-label="Remove">×</button></div>`).join('')}
+    ${tasks.map((x,j)=>`<div class="task${x.done?' done':''}">${C(`weeks.${wk}.days.${d}.${j}.done`,{c:'amber',r:1})}${I(`weeks.${wk}.days.${d}.${j}.t`,{t:'text',ph:'Task'})}<button class="x" data-a="delTask" data-d="${d}" data-j="${j}" aria-label="Remove">×</button></div>${x.t||(x.tags&&x.tags.length)?TG(`weeks.${wk}.days.${d}.${j}.tags`).replace('class="tagrow"','class="tagrow" style="margin:0 0 8px 36px"'):''}`).join('')}
     <button class="btn sm ghost" data-a="addTask" data-d="${d}">+ Task</button></div></div>`}).join('')}`}};
 
 /* ---------- HABITS ---------- */
@@ -592,33 +609,33 @@ function arow(i){const a=S.actions[i],od=a.due&&a.due<today()&&a.status!=='done'
   <label class="fl a-due"><span>Due</span>${I(`actions.${i}.due`,{t:'date',c:od?'od':'',r:1})}</label>
   <div class="dots">${dots(`actions.${i}.status`,a.status)}</div>
   <button class="chk${a.status==='done'?' on':''}" data-a="doneAct" data-i="${i}" aria-label="Done">✓</button>
-  <button class="x" data-a="delAct" data-i="${i}" aria-label="Delete">×</button></div>`}
+  <button class="x" data-a="delAct" data-i="${i}" aria-label="Delete">×</button>${TG(`actions.${i}.tags`)}</div>`}
 V.actions=()=>{
   const t=today(),f=UI.af,q=UI.aq.toLowerCase();
   let list=S.actions.map((a,i)=>[a,i]);
   const F2={open:([a])=>a.status!=='done',mine:([a])=>a.status!=='done'&&isMine(a.owner),overdue:([a])=>a.status!=='done'&&a.due&&a.due<t,today:([a])=>a.status!=='done'&&a.due===t,blocked:([a])=>a.status==='block',done:([a])=>a.status==='done',all:()=>true};
-  list=list.filter(F2[f]||F2.open).filter(([a])=>!q||(a.text+a.ref+a.owner+a.stake).toLowerCase().includes(q)).sort(f==='done'?(x,y)=>(y[0].closed||'').localeCompare(x[0].closed||''):byDue);
+  list=list.filter(F2[f]||F2.open).filter(([a])=>!q||(a.text+a.ref+a.owner+a.stake+(a.tags||[]).join(' ')).toLowerCase().includes(q)).filter(([a])=>tagOk(a)).sort(f==='done'?(x,y)=>(y[0].closed||'').localeCompare(x[0].closed||''):byDue);
   const opts=[['open','Open'],['mine','Mine'],['overdue','Overdue'],['today','Today'],['blocked','Blocked'],['done','Done'],['all','All']];
   return{t:'Master Action Tracker',s:'All open actions in one place — REF links back to the source meeting',
   r:`<button class="btn amber sm" data-a="newAction">+ Action</button>`,h:`
   <div class="card tint"><div class="row wrap"><div class="seg" style="overflow-x:auto">${opts.map(([v,l])=>`<button class="${f===v?'on':''}" data-a="afilter" data-v="${v}">${l}</button>`).join('')}</div>
-   <input type="search" id="asearch" placeholder="Search…" value="${esc(UI.aq)}" style="flex:1;min-width:140px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px"></div></div>
+   ${tagSel()}<input type="search" id="asearch" placeholder="Search…" value="${esc(UI.aq)}" style="flex:1;min-width:140px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px"></div></div>
   ${list.length?`<div class="ahead"><span>Ref</span><span>Action</span><span>Owner</span><span>Stakeholder</span><span>Due</span><span>Status</span><span>✓</span><span></span></div><div class="alist">${list.map(([a,i])=>arow(i)).join('')}</div>`:'<div class="empty">Nothing here.</div>'}
   <div class="row wrap sm mut"><span class="dot prog on" style="width:12px;height:12px;box-shadow:none"></span>In progress <span class="dot block on" style="width:12px;height:12px;box-shadow:none"></span>Blocked <span class="dot done on" style="width:12px;height:12px;box-shadow:none"></span>Done<span class="sp"></span><i>Owner = Me or the delegate's name. Weekly: close done items, carry open REFs forward.</i></div>`}};
 
 /* ---------- WAITING ON ---------- */
 V.waiting=()=>{
   const f=UI.wf,t=today();
-  let list=S.actions.map((a,i)=>[a,i]).filter(([a])=>!isMine(a.owner)&&(f==='all'||a.status!=='done')).sort(byDue);
+  let list=S.actions.map((a,i)=>[a,i]).filter(([a])=>!isMine(a.owner)&&(f==='all'||a.status!=='done')&&tagOk(a)).sort(byDue);
   return{t:'Waiting On — Collaborator Actions',s:'Things others owe you. Tick a chase box each follow-up.',
   r:`<button class="btn amber sm" data-a="newWait">+ Add</button>`,h:`
-  <div class="nav"><div class="seg"><button class="${f==='open'?'on':''}" data-a="set" data-p="@wf" data-v="open">Open</button><button class="${f==='all'?'on':''}" data-a="set" data-p="@wf" data-v="all">Incl. done</button></div></div>
+  <div class="nav"><div class="seg"><button class="${f==='open'?'on':''}" data-a="set" data-p="@wf" data-v="open">Open</button><button class="${f==='all'?'on':''}" data-a="set" data-p="@wf" data-v="all">Incl. done</button></div>${tagSel()}</div>
   ${list.length?`<div class="ahead w"><span>Who</span><span>What I need</span><span>Ref</span><span>Asked</span><span>Due</span><span>Chased</span><span>Status</span><span></span></div><div class="alist">${list.map(([a,i])=>{const od=a.due&&a.due<t&&a.status!=='done',c=a.chased||0;
    return`<div class="wrow st-${a.status}">${I(`actions.${i}.owner`,{c:'w-who',ph:'Who',l:'owners',r:1})}${I(`actions.${i}.text`,{c:'a-text',ph:'What I need'})}
    ${a.mid?`<a class="ref" href="#/meetings/${a.mid}">${esc(a.ref)}</a>`:`<span class="ref">${esc(a.ref)}</span>`}
    <label class="fl w-asked"><span>Asked</span>${I(`actions.${i}.asked`,{t:'date'})}</label><label class="fl a-due"><span>Due</span>${I(`actions.${i}.due`,{t:'date',c:od?'od':'',r:1})}</label>
    <div class="chases">${[1,2,3].map(n=>`<input type="checkbox" class="amber" ${c>=n?'checked':''} data-a="chase" data-i="${i}" data-n="${n}" aria-label="Chase ${n}">`).join('')}${c>=3&&a.status!=='done'?'<span class="chip coral">escalate</span>':''}</div>
-   <div class="dots">${dots(`actions.${i}.status`,a.status)}</div><button class="x" data-a="delAct" data-i="${i}" aria-label="Delete">×</button></div>`}).join('')}</div>`:'<div class="empty">Nothing outstanding. Assign an action to someone other than “Me” (in a meeting or the Master tracker) and it appears here.</div>'}
+   <div class="dots">${dots(`actions.${i}.status`,a.status)}</div><button class="x" data-a="delAct" data-i="${i}" aria-label="Delete">×</button>${TG(`actions.${i}.tags`)}</div>`}).join('')}</div>`:'<div class="empty">Nothing outstanding. Assign an action to someone other than “Me” (in a meeting or the Master tracker) and it appears here.</div>'}
   <div class="sm mut"><i>3 chases with no movement? Escalate or renegotiate the deadline.</i></div>`}};
 
 /* ---------- STAKEHOLDERS ---------- */
@@ -716,6 +733,9 @@ V.more=()=>({t:'More',s:`${S.name}'s Action Organiser`,h:`<div class="morelist">
 /* ---------- SETTINGS ---------- */
 V.settings=()=>({t:'Settings & Backup',s:'Your data stays on this device',h:`
   <div class="card"><div class="field"><label>Your name</label>${I('name',{r:1})}</div><div class="field"><label>Year</label>${I('year',{t:'number'})}</div></div>
+  <div class="card"><h3>Tags</h3>
+   ${[['fn','Functions'],['oth','Other tags']].map(([g,l])=>`<div class="lbl" style="margin-top:8px">${l}</div><div class="row wrap">${S.tagDefs[g].map(t=>`<span class="chip ${g==='fn'?'fn':'purple'}">${esc(t)}<button class="x" style="width:22px;height:22px;font-size:16px" data-a="delTagDef" data-g="${g}" data-t="${esc(t)}" aria-label="Remove ${esc(t)}">×</button></span>`).join('')}</div>`).join('')}
+   <div class="row" style="margin-top:12px"><input id="newtag" placeholder="New tag name" style="border:1px solid var(--line);border-radius:8px;padding:8px"><select id="newtaggrp" style="width:auto;min-width:112px"><option value="fn">Function</option><option value="oth">Other</option></select><button class="btn" data-a="addTagDef">Add</button></div></div>
   <div class="card"><h3>Backup &amp; move between devices</h3><p class="sm mut" style="margin-top:0">Data is stored only in this browser/app on this device. Export a backup regularly, and use Import to load it onto your other iPad or iPhone.</p>
    <div class="row wrap"><button class="btn" data-a="export">Export backup</button><button class="btn ghost" data-a="import">Import backup</button></div>
    <div class="sm mut" style="margin-top:10px">${S.meetings.length} meetings · ${S.actions.length} actions · ${S.stakeholders.length} stakeholders · ${S.projects.length} projects · ${S.ideas.length} ideas</div></div>
@@ -745,9 +765,15 @@ function render(keep){
   const key=r+'/'+(arg||'');
   if(keep&&key===lastRoute)scrollTo(0,y);else scrollTo(0,0);
   lastRoute=key;
+  renderSheet();
   if(UI.focus){const el=document.querySelector(`[data-p="${UI.focus}"]`);UI.focus=null;if(el)el.focus({preventScroll:false})}
 }
-addEventListener('hashchange',()=>render(false));
+function renderSheet(){
+  const el=$('#sheet');if(!UI.sheet){el.innerHTML='';return}
+  const cur=gp(UI.sheet)||[];
+  const grp=(g,l)=>`<div class="lbl" style="margin-top:6px">${l}</div><div>${S.tagDefs[g].map(t=>`<button class="chip pick ${g==='oth'?'purple':'fn'}${cur.includes(t)?' on':''}" data-a="tagTog" data-t="${esc(t)}">${cur.includes(t)?'✓ ':''}${esc(t)}</button>`).join('')}</div>`;
+  el.innerHTML=`<div class="sheetbg" data-a="sheetClose"></div><div class="sheet" role="dialog" aria-label="Choose tags"><div class="hd"><h3 style="font-size:13px">Tags</h3><button class="btn sm" data-a="sheetClose">Done</button></div>${grp('fn','Function')}${grp('oth','Other')}<div class="sm mut">Add or remove tags in Settings.</div></div>`}
+addEventListener('hashchange',()=>{UI.sheet=null;render(false)});
 
 /* ---------- input handlers ---------- */
 document.addEventListener('input',e=>{
@@ -759,6 +785,7 @@ document.addEventListener('input',e=>{
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='file'){doImport(t);return}
+  if(t.id==='tagfilter'){UI.tf=t.value;render(true);return}
   if(!t.dataset||!t.dataset.p)return;
   const v=t.type==='checkbox'?t.checked:(t.type==='number'&&t.value!==''?+t.value:t.value);
   sp(t.dataset.p,v);post(t.dataset.p,v);save();
@@ -774,6 +801,12 @@ document.addEventListener('click',e=>{
   case 'tog':sp(d.p,!gp(d.p));save();render(true);break;
   case 'ui':UI[d.k]=d.v;if(d.day)UI.day=d.day;render(false);break;
   case 'afilter':UI.af=d.v;if(el.tagName!=='A')render(true);else{/* anchor navigates */}break;
+  case 'tagPick':UI.sheet=d.p;if(!gp(d.p))sp(d.p,[]);renderSheet();break;
+  case 'sheetClose':UI.sheet=null;save();render(true);break;
+  case 'tagTog':{const arr=(gp(UI.sheet)||[]).slice(),k=arr.indexOf(d.t);k<0?arr.push(d.t):arr.splice(k,1);sp(UI.sheet,arr);save();render(true);break}
+  case 'tagfilter':UI.tf=d.v;UI.af='open';break;
+  case 'addTagDef':{const n=$('#newtag').value.trim(),g=$('#newtaggrp').value;if(!n)break;if([...S.tagDefs.fn,...S.tagDefs.oth].some(t=>t.toLowerCase()===n.toLowerCase())){toast('That tag already exists');break}S.tagDefs[g].push(n);save();render(true);break}
+  case 'delTagDef':if(confirm(`Remove tag “${d.t}” from the list and from all tasks?`)){S.tagDefs[d.g]=S.tagDefs[d.g].filter(t=>t!==d.t);S.actions.forEach(a=>{if(a.tags)a.tags=a.tags.filter(t=>t!==d.t)});save();render(true)}break;
   case 'brush':UI.brush=+d.v;render(true);break;
   case 'clearIdeal':if(confirm('Clear the whole ideal week grid?')){S.ideal={};save();render(true)}break;
   case 'newMeeting':newMeeting(d.date);break;
