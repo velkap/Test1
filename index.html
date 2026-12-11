@@ -134,6 +134,16 @@ input.od{color:var(--coral);font-weight:700}
   .ahead.w,.wrow{grid-template-columns:130px 1fr 62px 138px 138px 120px 112px 34px}
   .wrow{grid-template-areas:"who text ref asked due chased dots x" ". tags tags tags tags tags tags tags"}
 }
+/* gate */
+#gate{position:fixed;inset:0;z-index:100;background:var(--navy);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.gatebox{min-height:100%;display:flex;flex-direction:column;max-width:520px;margin:0 auto;padding:calc(var(--sat) + 28px) 22px calc(var(--sab) + 28px)}
+.gl{color:#fff;padding:20px 4px 18px;border-left:6px solid var(--coral);padding-left:16px;margin-bottom:18px}
+.gl b{display:block;font-size:30px;letter-spacing:.5px}.gl span{display:block;font-size:20px;letter-spacing:1px;border-bottom:4px solid var(--amber);padding-bottom:10px;margin-bottom:8px}.gl i{color:var(--amber);font-size:13px}
+.gc{background:#fff;border-radius:18px;padding:22px 20px;text-align:center}
+.gc h2{margin:0 0 8px;font-size:22px}
+.gc .btn.big{display:block;width:100%;margin-top:10px;min-height:48px;font-size:16px}
+.linkbtn{display:block;margin:14px auto 0;background:none;border:0;color:var(--slate);font-weight:700;text-decoration:underline;min-height:36px}
+.ev.o{background:#fff;border:1px dashed var(--slate)}.cal .cnt i.o{background:#fff;border:1.5px solid var(--slate)}
 /* tags */
 .tagrow{grid-area:tags;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip.fn{background:#E4E8F4;border-color:var(--slate);color:var(--navy)}
@@ -296,8 +306,10 @@ a.stat{display:block}
 </div>
 <div id="toast"></div>
 <div id="sheet"></div>
+<div id="gate" style="display:none"></div>
 <datalist id="owners"></datalist>
 <datalist id="stakes"></datalist>
+<input type="file" id="icsfile" accept=".ics,text/calendar" hidden>
 <input type="file" id="file" accept="application/json,.json" hidden>
 
 <script>
@@ -331,21 +343,22 @@ const addQ=(q,n)=>{let[y,k]=q.split('-Q').map(Number);k+=n;while(k>4){k-=4;y++}w
 /* ---------- state ---------- */
 const COLORS=['#F5A623','#7B68EE','#5CB85C','#E8654A','#2E4373'];
 function defaults(){return{v:1,name:'Dave',year:new Date().getFullYear(),nextNo:1,nextA:1,
-  tagDefs:{fn:['Base Rate','RFR','Lombard','Invoice Fin','Trade','Supply Chain','Recs','Reg','PBM','Change'],oth:['ILCO','India Board','Product','Mike LT','Sapna LT','Sapna']},goals:{},ideal:{},meetings:[],actions:[],stakeholders:[],dayNotes:{},weeks:{},habits:{},projects:[],ideas:[]}}
+  ms:{clientId:'',tenant:'organizations',hint:'',skipped:false,demo:false,autoSync:true,writeBack:true,autoImport:false,hideAllDay:false,readOnly:false,rangeBack:7,rangeFwd:30,lists:[],listsInit:false,listCache:[],sendList:'',lastSync:0,err:''},cal:{},tagDefs:{fn:['Base Rate','RFR','Lombard','Invoice Fin','Trade','Supply Chain','Recs','Reg','PBM','Change'],oth:['ILCO','India Board','Product','Mike LT','Sapna LT','Sapna']},goals:{},ideal:{},meetings:[],actions:[],stakeholders:[],dayNotes:{},weeks:{},habits:{},projects:[],ideas:[]}}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY));return Object.assign(defaults(),r||{})}catch(e){return defaults()}}
-let S=load();
+let S=load();S.ms=Object.assign(defaults().ms,S.ms);S.cal=S.cal||{};
 let saveT;
 function save(){clearTimeout(saveT);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save — storage full?')}}
 function dirty(){clearTimeout(saveT);saveT=setTimeout(save,300)}
 addEventListener('pagehide',save);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else autoSyncMaybe()});
 const gp=p=>p.split('.').reduce((o,k)=>o==null?o:o[k],S);
 function sp(p,v){const k=p.split('.');let o=S;for(let i=0;i<k.length-1;i++){if(o[k[i]]==null)o[k[i]]={};o=o[k[i]]}o[k[k.length-1]]=v}
 function post(p,v){ // side effects of edits
+  touchAct(p);
   const m=p.match(/^actions\.(\d+)\.status$/);
   if(m){const a=S.actions[+m[1]];if(v==='done')a.closed=today();else delete a.closed}
 }
-const UI={q:qOf(today()),mk:mkOf(today()),day:today(),wk:monOf(today()),hk:mkOf(today()),rk:monOf(today()),brush:1,mf:'',af:'open',aq:'',wf:'open',pf:'',tf:'',sheet:null,focus:null};
+const UI={q:qOf(today()),mk:mkOf(today()),day:today(),wk:monOf(today()),hk:mkOf(today()),rk:monOf(today()),brush:1,mf:'',af:'open',aq:'',wf:'open',pf:'',tf:'',src:'all',sheet:null,gateSetup:false,syncing:false,focus:null};
 
 /* ---------- ensure helpers ---------- */
 function ensureWeek(wk){const w=S.weeks[wk]||(S.weeks[wk]={});
@@ -378,7 +391,7 @@ const T=(p,o={})=>`<textarea class="${o.c||''}" data-p="${p}" rows="${o.rows||3}
 const C=(p,o={})=>`<input type="checkbox" class="${o.c||''}" data-p="${p}"${gp(p)?' checked':''}${o.r?' data-r="1"':''} aria-label="${esc(o.al||'done')}">`;
 const SEL=(p,opts,o={})=>`<select data-p="${p}"${o.r?' data-r="1"':''} class="${o.c||''}">${opts.map(([v,l])=>`<option value="${esc(v)}"${String(gp(p)||'')===String(v)?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
 const tagKind=t=>S.tagDefs.oth.includes(t)?'purple':'fn';
-const TG=p=>{const a=gp(p)||[];return`<div class="tagrow">${a.map(t=>`<span class="chip ${tagKind(t)}">${esc(t)}</span>`).join('')}<button class="chip addtag" data-a="tagPick" data-p="${p}">${a.length?'✎ Edit tags':'+ Tag'}</button></div>`};
+const TG=(p,x='')=>{const a=gp(p)||[];return`<div class="tagrow">${a.map(t=>`<span class="chip ${tagKind(t)}">${esc(t)}</span>`).join('')}${x}<button class="chip addtag" data-a="tagPick" data-p="${p}">${a.length?'✎ Edit tags':'+ Tag'}</button></div>`};
 const tagOk=a=>!UI.tf||(UI.tf==='__none'?!(a.tags&&a.tags.length):(a.tags||[]).includes(UI.tf));
 const tagSel=()=>`<select id="tagfilter" style="width:auto;min-width:130px"><option value="">All tags</option><option value="__none"${UI.tf==='__none'?' selected':''}>Untagged</option>${['fn','oth'].map(g=>`<optgroup label="${g==='fn'?'Function':'Other'}">${S.tagDefs[g].map(t=>`<option${UI.tf===t?' selected':''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select>`;
 const dots=(p,v)=>[['prog','In progress'],['block','Blocked'],['done','Done']].map(([s,l])=>`<button class="dot ${s}${v===s?' on':''}" data-a="set" data-p="${p}" data-v="${s}" aria-label="${l}" title="${l}"></button>`).join('');
@@ -429,7 +442,7 @@ V.today=()=>{
   const aItem=([a,i])=>`<div class="item"><button class="chk" data-a="doneAct" data-i="${i}" aria-label="Mark done">✓</button><div class="tx"><b>${esc(a.text||'(untitled)')}</b><small>${esc(a.ref)}${a.due?' · due '+fShort(a.due):''}${isMine(a.owner)?'':' · '+esc(a.owner)}${(a.tags&&a.tags.length)?' · '+a.tags.map(esc).join(', '):''}</small></div></div>`;
   return{t:`${S.name}'s Action Organiser`,s:fLong(t),
   r:`<button class="btn amber sm" data-a="newMeeting">+ Meeting</button>`,
-  h:`
+  h:`${msBar()}
   <div class="flow">
     <a class="step" style="--c:var(--amber)" href="#/meetings"><b>1. CAPTURE</b><span>${wkMeet.length} meeting${wkMeet.length===1?'':'s'} this week</span></a>
     <a class="step" style="--c:var(--coral)" href="#/actions"><b>2. TRANSFER</b><span>${mine.length} open action${mine.length===1?'':'s'} on my tracker</span></a>
@@ -448,7 +461,7 @@ V.today=()=>{
   <div class="grid g2">
    <div>
     <div class="card"><div class="hd"><h3>Today's meetings</h3><button class="btn sm ghost" data-a="newMeeting">+ Add</button></div>
-      ${list(tm,([m])=>`<a class="mrow" href="#/meetings/${m.no}"><span class="mid">M${m.no}</span><div class="tx"><b>${esc(m.title||'Untitled meeting')}</b><small class="mut">${esc(m.time||'')}${m.attendees?' · '+esc(m.attendees):''}</small></div>${m.key?'<span class="chip amber">★ key</span>':''}</a>`)||'<div class="empty">No meetings today.</div>'}
+      ${list(tm,([m])=>`<a class="mrow" href="#/meetings/${m.no}"><span class="mid">M${m.no}</span><div class="tx"><b>${esc(m.title||'Untitled meeting')}</b><small class="mut">${esc(m.time||'')}${m.attendees?' · '+esc(m.attendees):''}</small></div>${m.key?'<span class="chip amber">★ key</span>':''}</a>`)}${calOn(t).map(evRow).join('')}${(!tm.length&&!calOn(t).length)?'<div class="empty">No meetings today.</div>':''}
     </div>
     <div class="card amber"><div class="hd"><h3>Weekly Big 3</h3><a class="chip" href="#/week">Open week</a></div>
       <div class="big3">${W.big3.map((b,i)=>`<div class="task">${C(`weeks.${wk}.big3.${i}.done`,{c:'amber',r:1})}${I(`weeks.${wk}.big3.${i}.t`,{t:'text',ph:`Big ${i+1} outcome`})}</div>`).join('')}</div>
@@ -525,10 +538,11 @@ V.month=()=>{
   <div class="cal">${['MON','TUE','WED','THU','FRI','SAT','SUN'].map((d,i)=>`<div class="dn${i>4?' we':''}">${d}</div>`).join('')}
    ${cells.map((d,i)=>{const ms=dayM(d),dt=pd(d),inM=mkOf(d)===mk,we=i%7>4;
      return`<button class="d${we?' we':''}${inM?'':' out'}${d===sel?' sel':''}${d===t?' td':''}" data-a="ui" data-k="day" data-v="${d}"><span class="row" style="gap:2px"><span class="n">${dt.getDate()}</span>${ms.some(m=>m.key)?'<span style="color:var(--amber);font-size:13px">★</span>':''}</span>
-      ${ms.slice(0,2).map(m=>`<span class="ev${m.key?' k':''}">${esc(m.title||'Meeting')}</span>`).join('')}${ms.length>2?`<span class="more ev" style="background:none;border:0">+${ms.length-2} more</span>`:''}
-      <span class="cnt">${ms.slice(0,4).map(m=>`<i class="${m.key?'k':''}"></i>`).join('')}</span></button>`}).join('')}</div>
+      ${ms.slice(0,2).map(m=>`<span class="ev${m.key?' k':''}">${esc(m.title||'Meeting')}</span>`).join('')}${ms.length<2?calOn(d).slice(0,2-ms.length).map(e=>`<span class="ev o">${esc(e.subject)}</span>`).join(''):''}${ms.length>2?`<span class="more ev" style="background:none;border:0">+${ms.length-2} more</span>`:''}
+      <span class="cnt">${ms.slice(0,4).map(m=>`<i class="${m.key?'k':''}"></i>`).join('')}${calOn(d).slice(0,3).map(()=>'<i class="o"></i>').join('')}</span></button>`}).join('')}</div>
   <div class="card"><div class="hd"><h3>${fLong(sel)}</h3><button class="btn sm amber" data-a="newMeeting" data-date="${sel}">+ Meeting</button></div>
     ${selM.map(([m])=>`<a class="mrow" href="#/meetings/${m.no}"><span class="mid">M${m.no}</span><div class="tx"><b>${esc(m.title||'Untitled meeting')}</b><small class="mut">${esc(m.time||'')}</small></div>${m.key?'<span class="chip amber">★</span>':''}</a>`).join('')}
+    ${calOn(sel).map(evRow).join('')}
     ${selA.map(([a])=>`<div class="item"><span class="chip">${esc(a.ref)}</span><div class="tx"><b>${esc(a.text)}</b><small>due · ${esc(a.owner)}</small></div></div>`).join('')}
     <div class="lbl" style="margin-top:8px">Notes for the day</div>${T(`dayNotes.${sel}`,{rows:2,ph:'Reminders, travel, deadlines…'})}
   </div>
@@ -552,6 +566,7 @@ V.week=()=>{
   ${names.map((nm,i)=>{const d=addD(wk,i),tasks=W.days[d],ms=S.meetings.filter(m=>m.date===d),ac=S.actions.filter(a=>a.due===d&&a.status!=='done');
    return`<div class="daybox${i>4?' we':''}${d===t?' td':''}"><div class="dl">${nm}<small>${fShort(d)}</small></div><div class="db">
     ${ms.map(m=>`<a class="chip amber" href="#/meetings/${m.no}" style="margin:0 4px 6px 0">${m.key?'★ ':''}M${m.no} ${esc(m.time||'')} ${esc(m.title||'')}</a>`).join('')}
+    ${calOn(d).map(evChip).join('')}
     ${ac.map(a=>`<span class="chip" style="margin:0 4px 6px 0" title="Action due">${esc(a.ref)} ${esc(a.text.slice(0,28))}</span>`).join('')}
     ${tasks.map((x,j)=>`<div class="task${x.done?' done':''}">${C(`weeks.${wk}.days.${d}.${j}.done`,{c:'amber',r:1})}${I(`weeks.${wk}.days.${d}.${j}.t`,{t:'text',ph:'Task'})}<button class="x" data-a="delTask" data-d="${d}" data-j="${j}" aria-label="Remove">×</button></div>${x.t||(x.tags&&x.tags.length)?TG(`weeks.${wk}.days.${d}.${j}.tags`).replace('class="tagrow"','class="tagrow" style="margin:0 0 8px 36px"'):''}`).join('')}
     <button class="btn sm ghost" data-a="addTask" data-d="${d}">+ Task</button></div></div>`}).join('')}`}};
@@ -576,7 +591,7 @@ function meetingList(){
   const list=S.meetings.map((m,i)=>[m,i]).filter(([m])=>!q||(m.title+m.attendees+m.notes+'m'+m.no).toLowerCase().includes(q)).sort((a,b)=>(b[0].date+b[0].time).localeCompare(a[0].date+a[0].time)||b[0].no-a[0].no);
   return{t:'Meeting Notes & Actions',s:'Assign each meeting an ID → actions carry that REF',
    r:`<button class="btn amber sm" data-a="newMeeting">+ New meeting</button>`,h:`
-   <div class="card tint"><input type="search" id="msearch" placeholder="Search meetings…" value="${esc(UI.mf)}" style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 10px"></div>
+   ${msBar()}${outlookInbox()}<div class="card tint"><input type="search" id="msearch" placeholder="Search meetings…" value="${esc(UI.mf)}" style="background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 10px"></div>
    ${list.map(([m])=>{const as=S.actions.filter(a=>a.mid===m.no),open=as.filter(a=>a.status!=='done').length;
      return`<a class="mrow" href="#/meetings/${m.no}"><span class="mid">M${m.no}</span><div class="tx"><b>${esc(m.title||'Untitled meeting')}</b><small class="mut">${fDay(m.date)} ${esc(m.time||'')}${m.attendees?' · '+esc(m.attendees):''}</small></div>${m.key?'<span class="chip amber">★</span>':''}<span class="chip ${open?'coral':'green'}">${as.length?open+' open / '+as.length:'no actions'}</span></a>`}).join('')||'<div class="empty">No meetings yet. Tap “+ New meeting” — every meeting gets an ID (M1, M2…) and its actions are numbered M1.1, M1.2…</div>'}`}}
 function meetingDetail(no){
@@ -592,6 +607,7 @@ function meetingDetail(no){
     <div class="field"><label>Attendees</label>${I(`meetings.${i}.attendees`,{ph:'Who was there?'})}</div>
     <div class="field"><label>Objective</label>${I(`meetings.${i}.objective`,{ph:'What must this meeting achieve?'})}</div>
     <div class="row" style="margin:6px 0"><label class="row sm mut" style="font-weight:700">${C(`meetings.${i}.prep`,{c:'amber'})}&nbsp;Prep done</label></div></div>
+  ${m.outlookId?outlookMeet(m):''}
   <div class="card"><h3>Notes</h3>${T(`meetings.${i}.notes`,{rows:7,ph:'Notes…'})}</div>
   <div class="hd"><h3 style="margin:0;flex:1">Actions (REF = M${m.no} + action #)</h3><button class="btn amber sm" data-a="newAction" data-mid="${m.no}">+ Action</button></div>
   ${as.length?`<div class="ahead"><span>Ref</span><span>Action item</span><span>Owner</span><span>Stakeholder</span><span>Due</span><span>Status</span><span>✓</span><span></span></div><div class="alist">${as.map(([a,j])=>arow(j)).join('')}</div>`:'<div class="empty">No actions yet.</div>'}
@@ -609,17 +625,17 @@ function arow(i){const a=S.actions[i],od=a.due&&a.due<today()&&a.status!=='done'
   <label class="fl a-due"><span>Due</span>${I(`actions.${i}.due`,{t:'date',c:od?'od':'',r:1})}</label>
   <div class="dots">${dots(`actions.${i}.status`,a.status)}</div>
   <button class="chk${a.status==='done'?' on':''}" data-a="doneAct" data-i="${i}" aria-label="Done">✓</button>
-  <button class="x" data-a="delAct" data-i="${i}" aria-label="Delete">×</button>${TG(`actions.${i}.tags`)}</div>`}
+  <button class="x" data-a="delAct" data-i="${i}" aria-label="Delete">×</button>${TG(`actions.${i}.tags`,todoX(a,i))}</div>`}
 V.actions=()=>{
   const t=today(),f=UI.af,q=UI.aq.toLowerCase();
   let list=S.actions.map((a,i)=>[a,i]);
   const F2={open:([a])=>a.status!=='done',mine:([a])=>a.status!=='done'&&isMine(a.owner),overdue:([a])=>a.status!=='done'&&a.due&&a.due<t,today:([a])=>a.status!=='done'&&a.due===t,blocked:([a])=>a.status==='block',done:([a])=>a.status==='done',all:()=>true};
-  list=list.filter(F2[f]||F2.open).filter(([a])=>!q||(a.text+a.ref+a.owner+a.stake+(a.tags||[]).join(' ')).toLowerCase().includes(q)).filter(([a])=>tagOk(a)).sort(f==='done'?(x,y)=>(y[0].closed||'').localeCompare(x[0].closed||''):byDue);
+  list=list.filter(F2[f]||F2.open).filter(([a])=>!q||(a.text+a.ref+a.owner+a.stake+(a.tags||[]).join(' ')).toLowerCase().includes(q)).filter(([a])=>tagOk(a)).filter(([a])=>UI.src==='todo'?!!a.todoId:UI.src==='local'?!a.todoId:true).sort(f==='done'?(x,y)=>(y[0].closed||'').localeCompare(x[0].closed||''):byDue);
   const opts=[['open','Open'],['mine','Mine'],['overdue','Overdue'],['today','Today'],['blocked','Blocked'],['done','Done'],['all','All']];
   return{t:'Master Action Tracker',s:'All open actions in one place — REF links back to the source meeting',
   r:`<button class="btn amber sm" data-a="newAction">+ Action</button>`,h:`
   <div class="card tint"><div class="row wrap"><div class="seg" style="overflow-x:auto">${opts.map(([v,l])=>`<button class="${f===v?'on':''}" data-a="afilter" data-v="${v}">${l}</button>`).join('')}</div>
-   ${tagSel()}<input type="search" id="asearch" placeholder="Search…" value="${esc(UI.aq)}" style="flex:1;min-width:140px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px"></div></div>
+   ${tagSel()}${srcSel()}<input type="search" id="asearch" placeholder="Search…" value="${esc(UI.aq)}" style="flex:1;min-width:140px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px 10px"></div></div>
   ${list.length?`<div class="ahead"><span>Ref</span><span>Action</span><span>Owner</span><span>Stakeholder</span><span>Due</span><span>Status</span><span>✓</span><span></span></div><div class="alist">${list.map(([a,i])=>arow(i)).join('')}</div>`:'<div class="empty">Nothing here.</div>'}
   <div class="row wrap sm mut"><span class="dot prog on" style="width:12px;height:12px;box-shadow:none"></span>In progress <span class="dot block on" style="width:12px;height:12px;box-shadow:none"></span>Blocked <span class="dot done on" style="width:12px;height:12px;box-shadow:none"></span>Done<span class="sp"></span><i>Owner = Me or the delegate's name. Weekly: close done items, carry open REFs forward.</i></div>`}};
 
@@ -635,7 +651,7 @@ V.waiting=()=>{
    ${a.mid?`<a class="ref" href="#/meetings/${a.mid}">${esc(a.ref)}</a>`:`<span class="ref">${esc(a.ref)}</span>`}
    <label class="fl w-asked"><span>Asked</span>${I(`actions.${i}.asked`,{t:'date'})}</label><label class="fl a-due"><span>Due</span>${I(`actions.${i}.due`,{t:'date',c:od?'od':'',r:1})}</label>
    <div class="chases">${[1,2,3].map(n=>`<input type="checkbox" class="amber" ${c>=n?'checked':''} data-a="chase" data-i="${i}" data-n="${n}" aria-label="Chase ${n}">`).join('')}${c>=3&&a.status!=='done'?'<span class="chip coral">escalate</span>':''}</div>
-   <div class="dots">${dots(`actions.${i}.status`,a.status)}</div><button class="x" data-a="delAct" data-i="${i}" aria-label="Delete">×</button>${TG(`actions.${i}.tags`)}</div>`}).join('')}</div>`:'<div class="empty">Nothing outstanding. Assign an action to someone other than “Me” (in a meeting or the Master tracker) and it appears here.</div>'}
+   <div class="dots">${dots(`actions.${i}.status`,a.status)}</div><button class="x" data-a="delAct" data-i="${i}" aria-label="Delete">×</button>${TG(`actions.${i}.tags`,todoX(a,i))}</div>`}).join('')}</div>`:'<div class="empty">Nothing outstanding. Assign an action to someone other than “Me” (in a meeting or the Master tracker) and it appears here.</div>'}
   <div class="sm mut"><i>3 chases with no movement? Escalate or renegotiate the deadline.</i></div>`}};
 
 /* ---------- STAKEHOLDERS ---------- */
@@ -733,6 +749,7 @@ V.more=()=>({t:'More',s:`${S.name}'s Action Organiser`,h:`<div class="morelist">
 /* ---------- SETTINGS ---------- */
 V.settings=()=>({t:'Settings & Backup',s:'Your data stays on this device',h:`
   <div class="card"><div class="field"><label>Your name</label>${I('name',{r:1})}</div><div class="field"><label>Year</label>${I('year',{t:'number'})}</div></div>
+  ${msSettings()}
   <div class="card"><h3>Tags</h3>
    ${[['fn','Functions'],['oth','Other tags']].map(([g,l])=>`<div class="lbl" style="margin-top:8px">${l}</div><div class="row wrap">${S.tagDefs[g].map(t=>`<span class="chip ${g==='fn'?'fn':'purple'}">${esc(t)}<button class="x" style="width:22px;height:22px;font-size:16px" data-a="delTagDef" data-g="${g}" data-t="${esc(t)}" aria-label="Remove ${esc(t)}">×</button></span>`).join('')}</div>`).join('')}
    <div class="row" style="margin-top:12px"><input id="newtag" placeholder="New tag name" style="border:1px solid var(--line);border-radius:8px;padding:8px"><select id="newtaggrp" style="width:auto;min-width:112px"><option value="fn">Function</option><option value="oth">Other</option></select><button class="btn" data-a="addTagDef">Add</button></div></div>
@@ -741,6 +758,315 @@ V.settings=()=>({t:'Settings & Backup',s:'Your data stays on this device',h:`
    <div class="sm mut" style="margin-top:10px">${S.meetings.length} meetings · ${S.actions.length} actions · ${S.stakeholders.length} stakeholders · ${S.projects.length} projects · ${S.ideas.length} ideas</div></div>
   <div class="card"><h3>Install on iPhone / iPad</h3><p class="sm" style="margin:0">Open this page in Safari → Share → <b>Add to Home Screen</b>. It then opens full-screen like an app and works offline.</p></div>
   <div class="card"><h3>Danger zone</h3><button class="btn danger" data-a="reset">Erase all data</button></div>`});
+
+/* ====================================================================
+   MICROSOFT 365 — Outlook calendar + To Do / Tasks (Microsoft Graph)
+   Browser-only: OAuth 2.0 authorization-code flow with PKCE (SPA), delegated permissions,
+   no backend and no client secret. Tokens live in their own localStorage key and are
+   never part of the JSON backup.
+   ==================================================================== */
+const MS_DEFAULTS={clientId:'',tenant:'organizations'}; // once an Entra app is registered you may hard-code its Client ID here so nobody has to type it
+const TOK_KEY='daves-organiser-ms',PK_KEY='daves-organiser-ms-pkce';
+const GRAPH='https://graph.microsoft.com/v1.0';
+const msClientId=()=>(S.ms.clientId||MS_DEFAULTS.clientId||'').trim();
+const msTenant=()=>(S.ms.tenant||MS_DEFAULTS.tenant||'organizations').trim();
+const msScopes=()=>'User.Read offline_access Calendars.Read '+(S.ms.readOnly?'Tasks.Read':'Tasks.ReadWrite');
+const msTok=()=>{try{return JSON.parse(localStorage.getItem(TOK_KEY))||null}catch(e){return null}};
+const msSaveTok=t=>localStorage.setItem(TOK_KEY,JSON.stringify(t));
+const msConnected=()=>!!S.ms.demo||!!(msTok()&&(msTok().refresh||msTok().access));
+const canWrite=()=>msConnected()&&!S.ms.readOnly&&S.ms.writeBack;
+const redirectUri=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const authBase=()=>`https://login.microsoftonline.com/${encodeURIComponent(msTenant())}/oauth2/v2.0`;
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const rnd=n=>b64u(crypto.getRandomValues(new Uint8Array(n)));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const ago=ts=>{const m=Math.round((Date.now()-ts)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
+const msgOf=e=>e&&e.status===401?'Session expired — sign in again':e&&e.status===403?'Permission denied — your organisation may need to approve this app':e&&e.status===429?'Microsoft is rate-limiting requests — try again shortly':e instanceof TypeError?'Network error — are you offline?':(e&&e.message)||'Unknown error';
+
+/* ---------- sign-in (SSO via the Microsoft identity platform) ---------- */
+async function msLogin(){
+  if(!msClientId()){UI.gateSetup=true;toast('Enter the Application (client) ID from your Entra app registration first');render(true);return}
+  if(!(window.crypto&&crypto.subtle)){toast('Sign-in needs HTTPS (or localhost)');return}
+  const ver=rnd(48),state=rnd(16),ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ver)));
+  localStorage.setItem(PK_KEY,JSON.stringify({ver,state,t:Date.now()}));
+  const q=new URLSearchParams({client_id:msClientId(),response_type:'code',redirect_uri:redirectUri(),response_mode:'query',scope:msScopes(),state,code_challenge:ch,code_challenge_method:'S256'});
+  if(S.ms.hint)q.set('login_hint',S.ms.hint.trim());   // omit prompt => reuses an existing Microsoft session (SSO)
+  location.href=authBase()+'/authorize?'+q;
+}
+async function tokenReq(params){
+  const body=new URLSearchParams(Object.assign({client_id:msClientId(),scope:msScopes()},params));
+  const r=await fetch(authBase()+'/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.access_token){const e=new Error((j.error_description||j.error||'Sign-in failed').split('\r')[0].split('\n')[0]);e.status=r.status===400&&/invalid_grant|AADSTS700082|AADSTS70008/.test(j.error_description||j.error||'')?401:r.status;throw e}
+  const old=msTok()||{};
+  msSaveTok({access:j.access_token,refresh:j.refresh_token||old.refresh||'',exp:Date.now()+(j.expires_in||3600)*1000-60000,account:old.account||{}});
+}
+async function msHandleRedirect(){
+  const q=new URLSearchParams(location.search);
+  if(!q.has('code')&&!q.has('error'))return;
+  const pk=JSON.parse(localStorage.getItem(PK_KEY)||'null');localStorage.removeItem(PK_KEY);
+  history.replaceState(null,'',location.pathname+'#/today');
+  if(q.has('error')){S.ms.err=(q.get('error_description')||q.get('error')).split('\n')[0];save();return}
+  if(!pk||pk.state!==q.get('state')||Date.now()-pk.t>20*60000){S.ms.err='The sign-in response did not match this device — please try again';save();return}
+  try{
+    await tokenReq({grant_type:'authorization_code',code:q.get('code'),redirect_uri:redirectUri(),code_verifier:pk.ver});
+    const me=await graph('/me?$select=displayName,mail,userPrincipalName');
+    const t=msTok();t.account={name:me.displayName||'',email:me.mail||me.userPrincipalName||''};msSaveTok(t);
+    S.ms.err='';S.ms.skipped=true;S.ms.demo=false;save();toast('Signed in as '+(t.account.name||'Microsoft account'));
+  }catch(e){localStorage.removeItem(TOK_KEY);S.ms.err=msgOf(e);save()}
+}
+async function msAccess(force){
+  const t=msTok();if(!t)throw Object.assign(new Error('Not signed in'),{status:401});
+  if(!force&&t.access&&t.exp>Date.now())return t.access;
+  if(!t.refresh)throw Object.assign(new Error('Session expired — sign in again'),{status:401});
+  try{await tokenReq({grant_type:'refresh_token',refresh_token:t.refresh});return msTok().access}
+  catch(e){if(e.status===401){localStorage.removeItem(TOK_KEY)}throw e}
+}
+function msSignOut(){
+  if(!confirm('Sign out? Your meetings, actions and notes stay; only the Microsoft link and cached calendar are removed.'))return;
+  if(S.ms.demo){S.meetings=S.meetings.filter(m=>!String(m.outlookId||'').startsWith('demo-'));S.actions=S.actions.filter(a=>!String(a.todoId||'').startsWith('demo-'))}
+  localStorage.removeItem(TOK_KEY);S.ms.demo=false;S.ms.lastSync=0;S.ms.err='';S.ms.listCache=[];S.cal={};DEMO=null;save();render(true)
+}
+
+/* ---------- Graph client ---------- */
+async function graph(path,o={}){
+  if(S.ms.demo)return mockGraph(path,o);
+  let t=await msAccess();const url=path.startsWith('http')?path:GRAPH+path;
+  for(let attempt=0;attempt<2;attempt++){
+    const h=Object.assign({Authorization:'Bearer '+t},o.headers||{});if(o.body)h['Content-Type']='application/json';
+    const r=await fetch(url,{method:o.method||'GET',headers:h,body:o.body?JSON.stringify(o.body):undefined});
+    if(r.status===429&&attempt===0){await sleep(Math.min(+r.headers.get('Retry-After')||2,8)*1000);continue}
+    if(r.status===401&&attempt===0){t=await msAccess(true);continue}
+    if(r.status===204)return null;
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const e=new Error((j.error&&j.error.message)||'HTTP '+r.status);e.status=r.status;e.code=j.error&&j.error.code;throw e}
+    return j}
+}
+async function graphAll(path,o={},max=600){
+  let out=[],next=path;
+  while(next&&out.length<max){const j=await graph(next,o);out=out.concat(j.value||[]);next=j['@odata.nextLink']||null}
+  return out}
+
+/* ---------- calendar → cache → meetings ---------- */
+const calOn=d=>Object.values(S.cal).filter(e=>e.date===d&&!e.cancelled&&!(S.ms.hideAllDay&&e.isAllDay)&&!S.meetings.some(m=>m.outlookId===e.id)).sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+const evRow=e=>`<div class="item"><span class="chip">Outlook</span><div class="tx"><b>${esc(e.subject)}</b><small>${e.isAllDay?'All day':esc(e.time)+(e.end?'–'+esc(e.end):'')}${e.attendees.length?' · '+esc(e.attendees.slice(0,3).join(', ')):''}</small></div><button class="btn sm" data-a="impEv" data-id="${esc(e.id)}">Import</button></div>`;
+const evChip=e=>`<button class="chip" style="margin:0 4px 6px 0;border-style:dashed" data-a="impEv" data-id="${esc(e.id)}" title="Outlook event — tap to import as a meeting">📅 ${esc(e.time||'All day')} ${esc(e.subject.slice(0,26))}</button>`;
+function normEv(e,utc){
+  const cv=x=>{const d=(x&&x.dateTime)||'';if(!d)return{date:'',time:''};
+    if(utc&&!e.isAllDay){const dt=new Date(d.replace(/(\.\d+)?$/,'')+'Z');return{date:ymd(dt),time:p2(dt.getHours())+':'+p2(dt.getMinutes())}}
+    return{date:d.slice(0,10),time:d.slice(11,16)}};
+  const s=cv(e.start),en=cv(e.end);
+  return{id:e.id,subject:e.subject||'(no subject)',date:s.date,time:e.isAllDay?'':s.time,end:e.isAllDay?'':en.time,isAllDay:!!e.isAllDay,cancelled:!!e.isCancelled,
+    location:(e.location&&e.location.displayName)||'',attendees:(e.attendees||[]).map(a=>a.emailAddress&&a.emailAddress.name).filter(Boolean),
+    imp:e.importance||'normal',webLink:e.webLink||'',joinUrl:(e.onlineMeeting&&e.onlineMeeting.joinUrl)||'',src:'outlook'}}
+function importEv(id){
+  const e=S.cal[id];if(!e)return -1;
+  let i=S.meetings.findIndex(m=>m.outlookId===id);if(i>=0)return i;
+  S.meetings.push({id:uid(),no:S.nextNo++,date:e.date,time:e.time,title:e.subject,attendees:e.attendees.join(', '),objective:'',notes:'',key:e.imp==='high',prep:false,outlookId:id,webLink:e.webLink,joinUrl:e.joinUrl,location:e.location});
+  return S.meetings.length-1}
+async function syncCalendar(){
+  const from=addD(today(),-(+S.ms.rangeBack||0)),to=addD(today(),(+S.ms.rangeFwd||30)+1);
+  const tz=(Intl.DateTimeFormat().resolvedOptions().timeZone)||'UTC';
+  const url=`/me/calendarView?startDateTime=${from}T00:00:00&endDateTime=${to}T00:00:00&$select=id,subject,start,end,isAllDay,isCancelled,location,attendees,importance,webLink,onlineMeeting&$top=100`;
+  let evs,utc=false;
+  try{evs=await graphAll(url,{headers:{Prefer:`outlook.timezone="${tz}"`}})}
+  catch(e){if(e.status===400){utc=true;evs=await graphAll(url,{headers:{Prefer:'outlook.timezone="UTC"'}})}else throw e}
+  Object.keys(S.cal).forEach(k=>{const e=S.cal[k];if(e.src==='outlook'&&e.date>=from&&e.date<to)delete S.cal[k]});
+  evs.map(e=>normEv(e,utc)).forEach(e=>{S.cal[e.id]=e});
+  S.meetings.forEach(m=>{ // Outlook owns title/date/time/attendees; the organiser owns notes, actions, tags, ★, prep
+    if(!m.outlookId||m.outlookId.startsWith('ics-'))return;
+    const e=S.cal[m.outlookId];
+    if(e){if((m.date!==e.date||m.time!==e.time)&&m.date&&e.date)m.change=`Moved in Outlook (was ${fDay(m.date)} ${m.time||''})`;
+      Object.assign(m,{date:e.date,time:e.time,title:e.subject,attendees:e.attendees.join(', ')||m.attendees,webLink:e.webLink,joinUrl:e.joinUrl,location:e.location});
+      m.gone=false;if(e.cancelled)m.change='Cancelled in Outlook'}
+    else if(m.date>=from&&m.date<to)m.gone=true;});
+  if(S.ms.autoImport)Object.values(S.cal).filter(e=>e.src==='outlook'&&!e.cancelled&&e.date>=today()&&!(e.isAllDay&&S.ms.hideAllDay)).forEach(e=>importEv(e.id));
+}
+
+/* ---------- To Do → actions (two-way) ---------- */
+const todoTitle=a=>a.sent?`[${a.ref}] ${a.text}`:a.text;
+const fromTodoTitle=(t,a)=>a.sent?String(t||'').replace(/^\[[^\]]+\]\s*/,''):(t||'');
+const todoDue=t=>t.dueDateTime&&t.dueDateTime.dateTime?t.dueDateTime.dateTime.slice(0,10):'';
+const dueBody=d=>d?{dateTime:d+'T00:00:00.0000000',timeZone:(Intl.DateTimeFormat().resolvedOptions().timeZone)||'UTC'}:null;
+const canonTags=cats=>(cats||[]).map(c=>[...S.tagDefs.fn,...S.tagDefs.oth].find(t=>t.toLowerCase()===String(c).toLowerCase())).filter(Boolean);
+async function syncTodo(){
+  const lists=await graphAll('/me/todo/lists');
+  S.ms.listCache=lists.map(l=>({id:l.id,name:l.displayName,wk:l.wellknownListName||''}));
+  if(!S.ms.listsInit){const d=S.ms.listCache.find(l=>l.wk==='defaultList')||S.ms.listCache[0];S.ms.lists=d?[d.id]:[];S.ms.listsInit=true;if(d&&!S.ms.sendList)S.ms.sendList=d.id}
+  const byId={};S.actions.forEach((a,i)=>{if(a.todoId)byId[a.todoId]=i});
+  const seen=new Set(),fetched=new Set();
+  for(const lid of S.ms.lists){
+    if(!S.ms.listCache.some(l=>l.id===lid))continue;
+    const tasks=await graphAll(`/me/todo/lists/${lid}/tasks?$top=100`,{},500);fetched.add(lid);
+    for(const t of tasks){
+      seen.add(t.id);const i=byId[t.id],done=t.status==='completed';
+      if(i==null){ if(done)continue;
+        const k=newAction({text:t.title||'(untitled task)',owner:'Me',due:todoDue(t),status:'prog',todoId:t.id,todoListId:lid,src:'todo',imp:t.importance==='high'?'high':'',tags:canonTags(t.categories)});
+        S.actions[k].snap={title:S.actions[k].text,due:S.actions[k].due,done:false};continue}
+      const a=S.actions[i];a.todoGone=false;a.todoListId=lid;a.imp=t.importance==='high'?'high':'';
+      const rem={title:fromTodoTitle(t.title,a),due:todoDue(t),done},snap=a.snap||rem;
+      const localChanged=a.text!==snap.title||a.due!==snap.due||(a.status==='done')!==snap.done;
+      const remoteChanged=rem.title!==snap.title||rem.due!==snap.due||rem.done!==snap.done;
+      const remoteNewer=Date.parse(t.lastModifiedDateTime||0)>(a.mod||0);
+      if(remoteChanged&&(!localChanged||!canWrite()||remoteNewer)){
+        a.text=rem.title;a.due=rem.due;
+        if(rem.done&&a.status!=='done'){a.status='done';a.closed=today()}else if(!rem.done&&a.status==='done'){a.status='prog';delete a.closed}
+        a.snap=rem;a.fromTodo=Date.now()}
+      else if(localChanged&&canWrite()){await pushTodo(i)}
+      else a.snap=rem}
+  }
+  S.actions.forEach(a=>{if(a.todoId&&fetched.has(a.todoListId)&&!seen.has(a.todoId))a.todoGone=true});
+}
+async function pushTodo(i){
+  const a=S.actions[i];if(!a||!a.todoId||!canWrite())return;
+  const body={title:todoTitle(a),dueDateTime:dueBody(a.due)};
+  const wasDone=a.snap?a.snap.done:false,isDone=a.status==='done';
+  if(isDone!==wasDone)body.status=isDone?'completed':'notStarted';
+  await graph(`/me/todo/lists/${a.todoListId}/tasks/${a.todoId}`,{method:'PATCH',body});
+  a.snap={title:a.text,due:a.due,done:isDone};save()}
+const qp={};
+function queuePush(i){const a=S.actions[i];if(!a||!a.todoId||!canWrite())return;clearTimeout(qp[a.id]);
+  qp[a.id]=setTimeout(()=>{const j=S.actions.findIndex(x=>x.id===a.id);if(j>=0)pushTodo(j).catch(e=>toast('To Do update failed: '+msgOf(e)))},1500)}
+function touchAct(p){const m=p.match(/^actions\.(\d+)\.(text|due|status)$/);if(m&&S.actions[+m[1]]){S.actions[+m[1]].mod=Date.now();queuePush(+m[1])}}
+async function sendTodo(i){
+  const a=S.actions[i];if(!canWrite()){toast('Connect Microsoft (with write access) first');return}
+  if(!a.text.trim()){toast('Give the action a title first');return}
+  const lid=S.ms.sendList||S.ms.lists[0];if(!lid){toast('Choose a To Do list in Settings first');return}
+  a.sent=true;
+  const t=await graph(`/me/todo/lists/${lid}/tasks`,{method:'POST',body:{title:todoTitle(a),importance:a.imp==='high'?'high':'normal',dueDateTime:dueBody(a.due),categories:a.tags||[]}});
+  a.todoId=t.id;a.todoListId=lid;a.snap={title:a.text,due:a.due,done:a.status==='done'};save();toast(`Sent ${a.ref} to To Do`);render(true)}
+const todoX=(a,i)=>a.todoId?`<span class="chip green" title="Linked to a Microsoft To Do task">To Do ✓</span>${a.imp==='high'?'<span class="chip coral">❗ high</span>':''}${a.todoGone?'<span class="chip coral">removed in To Do</span>':''}`:(msConnected()&&!S.ms.readOnly?`<button class="chip addtag" data-a="sendTodo" data-i="${i}">→ To Do</button>`:'');
+
+/* ---------- orchestration ---------- */
+function softRender(){const t=document.activeElement&&document.activeElement.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;render(true)}
+async function msSync(manual){
+  if(UI.syncing||!msConnected())return;
+  if(!S.ms.demo&&navigator.onLine===false){if(manual)toast('You are offline — showing the last synced data');return}
+  UI.syncing=true;S.ms.err='';softRender();const errs=[];
+  try{await syncCalendar()}catch(e){errs.push('Calendar: '+msgOf(e))}
+  try{await syncTodo()}catch(e){errs.push('To Do: '+msgOf(e))}
+  UI.syncing=false;S.ms.err=errs.join(' · ');if(errs.length<2)S.ms.lastSync=Date.now();save();softRender();
+  if(manual)toast(errs.length?'Sync finished with errors':'Synced with Outlook & To Do')}
+function autoSyncMaybe(){if(msConnected()&&S.ms.autoSync&&Date.now()-(S.ms.lastSync||0)>5*60000)msSync(false)}
+
+/* ---------- UI pieces ---------- */
+function msBar(){
+  if(!msConnected()){return S.ms.skipped?`<div class="card tint"><div class="row wrap"><span class="sm mut sp">Outlook calendar &amp; To Do are not connected.</span><button class="btn sm amber" data-a="msLogin">Sign in with Microsoft</button></div></div>`:''}
+  const acct=S.ms.demo?'Sample data':((msTok()||{}).account||{}).name||'Microsoft account';
+  return`<div class="card tint"><div class="row wrap"><span class="chip green">● ${esc(acct)}</span><span class="sm mut sp">${UI.syncing?'Syncing…':S.ms.lastSync?'Outlook &amp; To Do synced '+ago(S.ms.lastSync):'Not synced yet'}</span><button class="btn sm" data-a="msSync"${UI.syncing?' disabled':''}>${UI.syncing?'…':'Sync now'}</button></div>${S.ms.err?`<div class="sm" style="color:var(--coral);margin-top:6px">⚠ ${esc(S.ms.err)}${/sign in again/i.test(S.ms.err)?' <button class="btn sm" data-a="msLogin">Sign in</button>':''}</div>`:''}</div>`}
+function outlookInbox(){
+  if(!msConnected())return'';
+  const t=today(),lim=addD(t,14),evs=Object.values(S.cal).filter(e=>e.date>=t&&e.date<=lim&&!e.cancelled&&!(S.ms.hideAllDay&&e.isAllDay)&&!S.meetings.some(m=>m.outlookId===e.id)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  if(!evs.length)return'';
+  return`<div class="card"><div class="hd"><h3>From Outlook — next 14 days (not yet meetings)</h3><button class="btn sm amber" data-a="impAll">Import all ${evs.length}</button></div>${evs.slice(0,12).map(e=>`<div class="item"><span class="chip">${esc(fShort(e.date))}</span><div class="tx"><b>${esc(e.subject)}</b><small>${e.isAllDay?'All day':esc(e.time)+(e.end?'–'+esc(e.end):'')}${e.attendees.length?' · '+esc(e.attendees.slice(0,3).join(', ')):''}</small></div><button class="btn sm" data-a="impEv" data-id="${esc(e.id)}">Import</button></div>`).join('')}${evs.length>12?`<div class="sm mut">+${evs.length-12} more — Import all, or open the Month planner.</div>`:''}</div>`}
+function outlookMeet(m){
+  return`<div class="card tint">${m.change?`<div class="row" style="margin-bottom:8px"><span class="chip coral">⚠ ${esc(m.change)}</span><button class="btn sm ghost" data-a="dismissChange" data-no="${m.no}">OK</button></div>`:''}${m.gone?'<div class="chip coral" style="margin-bottom:8px">Not found in Outlook any more</div>':''}
+   <div class="row wrap"><span class="chip">Outlook</span>${m.location?`<span class="sm mut">📍 ${esc(m.location)}</span>`:''}<span class="sp"></span>${m.joinUrl?`<a class="btn sm amber" href="${esc(m.joinUrl)}" target="_blank" rel="noopener">Join</a>`:''}${m.webLink?`<a class="btn sm ghost" href="${esc(m.webLink)}" target="_blank" rel="noopener">Open in Outlook</a>`:''}</div></div>`}
+const srcSel=()=>(msConnected()||S.actions.some(a=>a.todoId))?`<select id="srcfilter" style="width:auto;min-width:120px"><option value="all">All sources</option><option value="todo"${UI.src==='todo'?' selected':''}>From To Do</option><option value="local"${UI.src==='local'?' selected':''}>Created here</option></select>`:'';
+
+function msSetupFields(){
+  return`<div class="field" style="grid-template-columns:110px 1fr"><label>Client ID</label>${I('ms.clientId',{ph:'Application (client) ID'})}</div>
+  <div class="field" style="grid-template-columns:110px 1fr"><label>Directory</label>${I('ms.tenant',{ph:'organizations (or your tenant ID)'})}</div>
+  <div class="field" style="grid-template-columns:110px 1fr"><label>Work e-mail</label>${I('ms.hint',{ph:'optional — speeds up sign-in'})}</div>
+  <div class="lbl" style="margin-top:8px">Redirect URI to register</div><code style="display:block;word-break:break-all;background:var(--tint);padding:8px;border-radius:8px;font-size:12px;user-select:all;-webkit-user-select:all">${esc(redirectUri())}</code>
+  <ol class="sm" style="padding-left:18px;margin:10px 0 0;line-height:1.6"><li>Entra admin center → <b>App registrations → New registration</b>.</li><li>Platform <b>Single-page application</b>; redirect URI = the address above (exactly).</li><li>API permissions → Microsoft Graph → <b>Delegated</b>: User.Read, Calendars.Read, Tasks.ReadWrite (or Tasks.Read for read-only). Your IT admin may need to grant consent.</li><li>Copy the <b>Application (client) ID</b> into the box above, then Sign in.</li></ol>`}
+function msSettings(){
+  const M=S.ms,conn=msConnected(),acct=M.demo?{name:'Demo User',email:'sample data — nothing is sent to Microsoft'}:((msTok()||{}).account||{});
+  return`<div class="card"><h3>Microsoft account — Outlook &amp; To Do</h3>
+  ${conn?`<div class="row wrap"><span class="chip green">● Connected${M.demo?' (sample data)':''}</span><b>${esc(acct.name||'')}</b><span class="mut sm">${esc(acct.email||'')}</span></div>
+   <div class="sm mut" style="margin:6px 0">Last sync: ${M.lastSync?ago(M.lastSync):'never'}${M.err?`<br><span style="color:var(--coral)">⚠ ${esc(M.err)}</span>`:''}</div>
+   <div class="row wrap" style="margin-bottom:10px"><button class="btn" data-a="msSync"${UI.syncing?' disabled':''}>${UI.syncing?'Syncing…':'Sync now'}</button><button class="btn danger" data-a="msOut">Sign out</button></div>
+   <label class="row" style="margin:6px 0">${C('ms.autoSync',{al:'Auto sync'})}&nbsp;Sync automatically when I open the app</label>
+   <label class="row" style="margin:6px 0">${C('ms.writeBack',{al:'Write back'})}&nbsp;Write changes back to To Do (done / due date / title)</label>
+   <label class="row" style="margin:6px 0">${C('ms.autoImport',{al:'Auto import'})}&nbsp;Automatically import new Outlook meetings as organiser meetings</label>
+   <label class="row" style="margin:6px 0">${C('ms.hideAllDay',{al:'Hide all-day'})}&nbsp;Hide all-day events</label>
+   <div class="grid g2" style="gap:10px;margin-top:8px"><div class="field" style="grid-template-columns:90px 1fr"><label>Days back</label>${I('ms.rangeBack',{t:'number'})}</div><div class="field" style="grid-template-columns:90px 1fr"><label>Days ahead</label>${I('ms.rangeFwd',{t:'number'})}</div></div>
+   <div class="lbl" style="margin-top:10px">To Do lists to sync</div>
+   ${(M.listCache||[]).map(l=>`<label class="row" style="margin:4px 0"><input type="checkbox" ${M.lists.includes(l.id)?'checked':''} data-a="togList" data-id="${esc(l.id)}" aria-label="${esc(l.name)}">&nbsp;${esc(l.name)}</label>`).join('')||'<div class="empty">Run “Sync now” to load your lists.</div>'}
+   ${M.lists.length?`<div class="field" style="grid-template-columns:150px 1fr;margin-top:8px"><label>“→ To Do” sends to</label><select id="sendlist">${(M.listCache||[]).filter(l=>M.lists.includes(l.id)).map(l=>`<option value="${esc(l.id)}"${M.sendList===l.id?' selected':''}>${esc(l.name)}</option>`).join('')}</select></div>`:''}
+   <label class="row" style="margin:10px 0 0">${C('ms.readOnly',{al:'Read only'})}&nbsp;Read-only mode (requests Tasks.Read; sign in again to apply)</label>`
+  :`<p class="sm mut" style="margin-top:0">Sign in to import your Outlook calendar and Microsoft To Do tasks. Your organiser data stays on this device.</p>
+   <div class="row wrap"><button class="btn amber" data-a="msLogin">Sign in with Microsoft</button><button class="btn ghost" data-a="msDemo">Try sample data</button></div>${M.err?`<div class="sm" style="color:var(--coral);margin-top:8px">⚠ ${esc(M.err)}</div>`:''}`}
+  <details style="margin-top:12px"${conn?'':' open'}><summary style="font-weight:700;cursor:pointer">Connection setup</summary><div style="margin-top:8px">${msSetupFields()}</div></details>
+  <div class="lbl" style="margin-top:14px">No Microsoft sign-in? Import a calendar file</div><div class="row wrap"><button class="btn ghost" data-a="icsOpen">Import .ics file</button><span class="sm mut sp">Export from Outlook (File → Save calendar). Recurring events: only the first occurrence is imported.</span></div></div>`}
+function renderGate(){
+  const el=$('#gate'),on=!S.ms.skipped&&!msConnected();
+  if(!on){el.innerHTML='';el.style.display='none';return}
+  el.style.display='block';
+  el.innerHTML=`<div class="gatebox"><div class="gl"><b>${esc((S.name||'').toUpperCase())}'S</b><span>ACTION ORGANISER</span><i>Meetings → Actions → Stakeholders → Done</i></div>
+   <div class="gc"><h2>Welcome</h2><p class="sm mut" style="margin-top:0">Sign in with your Microsoft work or school account to bring in your Outlook calendar and To Do tasks. Single sign-on reuses an existing Microsoft session where there is one.</p>
+   <button class="btn amber big" data-a="msLogin">Sign in with Microsoft</button>
+   <button class="btn ghost big" data-a="msDemo">Preview with sample Outlook data</button>
+   <button class="linkbtn" data-a="msSkip">Continue without signing in</button>
+   <button class="linkbtn" data-a="gateSetup">${UI.gateSetup?'Hide':'Show'} connection setup</button>
+   ${UI.gateSetup?`<div class="card tint" style="margin-top:8px;text-align:left">${msSetupFields()}</div>`:''}
+   ${S.ms.err?`<div class="sm" style="color:var(--coral);margin-top:10px">⚠ ${esc(S.ms.err)}</div>`:''}
+   <p class="sm mut" style="margin:14px 0 0">Your tasks and notes stay on this device. Signing in only lets the app read your calendar and To Do from Microsoft.</p></div></div>`}
+
+/* ---------- demo mode: fake Graph so everything can be tried without an Entra app ---------- */
+let DEMO=null;
+function demoData(){
+  if(DEMO)return DEMO;
+  const t=today(),A=n=>addD(t,n),tm=(h,m)=>p2(h)+':'+p2(m);
+  const ev=(i,d,h,m,dur,subject,o={})=>({id:'demo-ev-'+i,subject,isAllDay:!!o.allDay,isCancelled:false,importance:o.imp||'normal',webLink:'https://outlook.office.com/calendar/',
+    start:{dateTime:d+'T'+(o.allDay?'00:00':tm(h,m))+':00.0000000'},end:{dateTime:(o.allDay?addD(d,1):d)+'T'+(o.allDay?'00:00':tm(h+Math.floor((m+dur)/60),(m+dur)%60))+':00.0000000'},
+    location:{displayName:o.loc||''},attendees:(o.att||[]).map(n=>({emailAddress:{name:n}})),onlineMeeting:o.join?{joinUrl:'https://teams.microsoft.com/l/meetup-join/demo'}:null});
+  DEMO={events:[
+    ev(1,t,9,30,60,'Base Rate steering group',{att:['Sam Okafor','Priya Nair','Mike Lewis'],join:1}),
+    ev(2,t,14,0,30,'Lombard pricing 1:1',{att:['Mike Lewis'],loc:'Room 4.12'}),
+    ev(3,A(1),10,0,60,'ILCO pre-read',{imp:'high',att:['Sapna Rao','Priya Nair'],join:1}),
+    ev(4,A(2),15,0,45,'India Board pack review',{att:['Sapna Rao']}),
+    ev(5,A(3),0,0,0,'Office closed',{allDay:1}),
+    ev(6,A(5),11,0,60,'Supply Chain finance update',{att:['Sam Okafor'],join:1}),
+    ev(7,A(-2),16,0,45,'RFR transition workshop',{att:['Priya Nair','Mike Lewis']})],
+   lists:[{id:'demo-l1',displayName:'Tasks',wellknownListName:'defaultList'},{id:'demo-l2',displayName:'Flagged email',wellknownListName:'flaggedEmails'}],
+   tasks:{'demo-l1':[
+     {id:'demo-t1',title:'Reconcile Recs break report',status:'notStarted',importance:'high',categories:['Recs'],dueDateTime:{dateTime:A(1)+'T00:00:00.0000000'},lastModifiedDateTime:new Date().toISOString()},
+     {id:'demo-t2',title:'Draft Reg response — PBM queries',status:'inProgress',importance:'normal',categories:['Reg','PBM'],dueDateTime:{dateTime:t+'T00:00:00.0000000'},lastModifiedDateTime:new Date().toISOString()},
+     {id:'demo-t3',title:'Book travel for India Board',status:'notStarted',importance:'normal',categories:['India Board'],lastModifiedDateTime:new Date().toISOString()},
+     {id:'demo-t4',title:'Send Trade finance numbers (done)',status:'completed',importance:'normal',categories:[],lastModifiedDateTime:new Date().toISOString()}],
+    'demo-l2':[{id:'demo-t5',title:'Reply: Invoice Fin limits',status:'notStarted',importance:'high',categories:['Invoice Fin'],dueDateTime:{dateTime:A(2)+'T00:00:00.0000000'},lastModifiedDateTime:new Date().toISOString()}]}};
+  return DEMO}
+async function mockGraph(path,o){
+  await sleep(120);const D=demoData(),m=o.method||'GET';
+  if(path.startsWith('/me?'))return{displayName:'Demo User',mail:'demo.user@example.com'};
+  if(path.startsWith('/me/calendarView'))return{value:D.events};
+  if(path==='/me/todo/lists')return{value:D.lists};
+  let r=path.match(/^\/me\/todo\/lists\/([^/]+)\/tasks(?:\/([^/?]+))?/);
+  if(r){const[,lid,tid]=r;D.tasks[lid]=D.tasks[lid]||[];
+    if(m==='GET')return{value:D.tasks[lid]};
+    if(m==='POST'){const t=Object.assign({id:'demo-t'+Date.now(),status:'notStarted',lastModifiedDateTime:new Date().toISOString()},o.body);D.tasks[lid].push(t);return t}
+    if(m==='PATCH'){const t=D.tasks[lid].find(x=>x.id===tid);if(!t)throw Object.assign(new Error('Not found'),{status:404});Object.assign(t,o.body,{lastModifiedDateTime:new Date().toISOString()});return t}}
+  throw Object.assign(new Error('Unsupported demo call '+path),{status:400})}
+
+/* ---------- .ics fallback (no sign-in needed) ---------- */
+function icsDate(k,v){
+  if(/VALUE=DATE(?!-)/i.test(k)||v.length===8)return{date:`${v.slice(0,4)}-${v.slice(4,6)}-${v.slice(6,8)}`,time:'',allDay:true};
+  const m=v.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/);if(!m)return null;
+  if(m[7]){const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]));return{date:ymd(d),time:p2(d.getHours())+':'+p2(d.getMinutes())}}
+  return{date:`${m[1]}-${m[2]}-${m[3]}`,time:`${m[4]}:${m[5]}`}}
+function parseICS(txt){
+  const lines=txt.replace(/\r/g,'').replace(/\n[ \t]/g,'').split('\n'),evs=[];let c=null;
+  const un=s=>s.replace(/\\n/gi,' ').replace(/\\([,;\\])/g,'$1');
+  for(const ln of lines){
+    if(ln==='BEGIN:VEVENT'){c={att:[]};continue}
+    if(ln==='END:VEVENT'){if(c)evs.push(c);c=null;continue}
+    if(!c)continue;const i=ln.indexOf(':');if(i<0)continue;const k=ln.slice(0,i),v=ln.slice(i+1),n=k.split(';')[0].toUpperCase();
+    if(n==='SUMMARY')c.subject=un(v);else if(n==='UID')c.uid=v;else if(n==='LOCATION')c.location=un(v);
+    else if(n==='STATUS')c.cancelled=v.toUpperCase()==='CANCELLED';else if(n==='RRULE')c.rrule=true;
+    else if(n==='DTSTART')c.s=icsDate(k,v);else if(n==='DTEND')c.e=icsDate(k,v);
+    else if(n==='ATTENDEE'){const m=k.match(/CN=("?)([^;":]+)\1/i);if(m)c.att.push(m[2])}}
+  return evs}
+function importICS(inp){
+  const f=inp.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{
+    const evs=parseICS(String(r.result)),min=addD(today(),-7);let n=0,rec=0;
+    evs.forEach(e=>{if(!e.s||e.cancelled)return;if(e.rrule)rec++;if(e.s.date<min)return;
+      const id='ics-'+(e.uid||e.subject)+'-'+e.s.date;
+      S.cal[id]={id,subject:e.subject||'(no subject)',date:e.s.date,time:e.s.time,end:e.e&&!e.s.allDay?e.e.time:'',isAllDay:!!e.s.allDay,cancelled:false,location:e.location||'',attendees:e.att,imp:'normal',webLink:'',joinUrl:'',src:'ics'};n++});
+    save();toast(n?`${n} event${n===1?'':'s'} added from the file${rec?` (${rec} recurring: first occurrence only)`:''}`:'No upcoming events found in that file');render(true)
+  }catch(e){toast('Could not read that calendar file')}inp.value=''};
+  r.readAsText(f)}
 
 /* ====================================================================
    RENDER / ROUTER
@@ -765,7 +1091,7 @@ function render(keep){
   const key=r+'/'+(arg||'');
   if(keep&&key===lastRoute)scrollTo(0,y);else scrollTo(0,0);
   lastRoute=key;
-  renderSheet();
+  renderSheet();renderGate();
   if(UI.focus){const el=document.querySelector(`[data-p="${UI.focus}"]`);UI.focus=null;if(el)el.focus({preventScroll:false})}
 }
 function renderSheet(){
@@ -781,10 +1107,13 @@ document.addEventListener('input',e=>{
   if(t.id==='msearch'){UI.mf=t.value;const pos=t.selectionStart;render(true);const n=$('#msearch');n.focus();n.setSelectionRange(pos,pos);return}
   if(t.id==='asearch'){UI.aq=t.value;const pos=t.selectionStart;render(true);const n=$('#asearch');n.focus();n.setSelectionRange(pos,pos);return}
   if(!t.dataset||!t.dataset.p||t.type==='checkbox'||t.tagName==='SELECT')return;
-  sp(t.dataset.p,t.type==='number'&&t.value!==''?+t.value:t.value);dirty()});
+  sp(t.dataset.p,t.type==='number'&&t.value!==''?+t.value:t.value);touchAct(t.dataset.p);dirty()});
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='file'){doImport(t);return}
+  if(t.id==='icsfile'){importICS(t);return}
+  if(t.id==='srcfilter'){UI.src=t.value;render(true);return}
+  if(t.id==='sendlist'){S.ms.sendList=t.value;save();return}
   if(t.id==='tagfilter'){UI.tf=t.value;render(true);return}
   if(!t.dataset||!t.dataset.p)return;
   const v=t.type==='checkbox'?t.checked:(t.type==='number'&&t.value!==''?+t.value:t.value);
@@ -807,6 +1136,18 @@ document.addEventListener('click',e=>{
   case 'tagfilter':UI.tf=d.v;UI.af='open';break;
   case 'addTagDef':{const n=$('#newtag').value.trim(),g=$('#newtaggrp').value;if(!n)break;if([...S.tagDefs.fn,...S.tagDefs.oth].some(t=>t.toLowerCase()===n.toLowerCase())){toast('That tag already exists');break}S.tagDefs[g].push(n);save();render(true);break}
   case 'delTagDef':if(confirm(`Remove tag “${d.t}” from the list and from all tasks?`)){S.tagDefs[d.g]=S.tagDefs[d.g].filter(t=>t!==d.t);S.actions.forEach(a=>{if(a.tags)a.tags=a.tags.filter(t=>t!==d.t)});save();render(true)}break;
+  case 'msLogin':msLogin();break;
+  case 'msDemo':S.ms.demo=true;S.ms.skipped=true;S.ms.lastSync=0;save();location.hash='#/today';render();msSync(true);break;
+  case 'msSkip':S.ms.skipped=true;save();render();break;
+  case 'gateSetup':UI.gateSetup=!UI.gateSetup;render(true);break;
+  case 'msSync':msSync(true);break;
+  case 'msOut':msSignOut();break;
+  case 'impEv':{const k=importEv(d.id);if(k>=0){save();toast(`Imported as M${S.meetings[k].no}`);render(true)}break}
+  case 'impAll':{const t=today(),lim=addD(t,14);let n=0;Object.values(S.cal).filter(e=>e.date>=t&&e.date<=lim&&!e.cancelled&&!(S.ms.hideAllDay&&e.isAllDay)&&!S.meetings.some(m=>m.outlookId===e.id)).forEach(e=>{importEv(e.id);n++});save();toast(`Imported ${n} meeting${n===1?'':'s'}`);render(true);break}
+  case 'dismissChange':{const m=S.meetings[meetingByNo(d.no)];if(m){delete m.change;save();render(true)}break}
+  case 'sendTodo':sendTodo(I2).catch(e=>toast('Could not send to To Do: '+msgOf(e)));break;
+  case 'togList':{const L=S.ms.lists,k=L.indexOf(d.id);k<0?L.push(d.id):L.splice(k,1);if(!L.includes(S.ms.sendList))S.ms.sendList=L[0]||'';save();render(true);break}
+  case 'icsOpen':$('#icsfile').click();break;
   case 'brush':UI.brush=+d.v;render(true);break;
   case 'clearIdeal':if(confirm('Clear the whole ideal week grid?')){S.ideal={};save();render(true)}break;
   case 'newMeeting':newMeeting(d.date);break;
@@ -854,7 +1195,7 @@ function bindIdeal(){
 
 /* ---------- backup ---------- */
 async function doExport(){
-  const json=JSON.stringify(S,null,2),name=`daves-organiser-${today()}.json`;
+  const out=Object.assign({},S);delete out.ms;delete out.cal;const json=JSON.stringify(out,null,2),name=`daves-organiser-${today()}.json`;
   const file=new File([json],name,{type:'application/json'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
   const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Backup exported');
@@ -863,13 +1204,13 @@ function doImport(inp){
   const f=inp.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||typeof o!=='object'||!Array.isArray(o.meetings)||!Array.isArray(o.actions))throw 0;
     if(!confirm('Replace everything on this device with this backup?')){inp.value='';return}
-    S=Object.assign(defaults(),o);save();toast('Backup restored');render()}catch(e){toast('That file is not a valid backup')}inp.value=''};
+    S=Object.assign(defaults(),o,{ms:S.ms,cal:S.cal});save();toast('Backup restored');render()}catch(e){toast('That file is not a valid backup')}inp.value=''};
   r.readAsText(f)}
 
 /* ---------- boot ---------- */
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
-render();
+(async()=>{try{await msHandleRedirect()}catch(e){}render();autoSyncMaybe()})();
 </script>
 </body>
 </html>
