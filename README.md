@@ -10,7 +10,10 @@ One reference ID links everything: **Meeting M12 → action M12.3 → Master tra
 ### What's inside
 Today dashboard · Quarterly Big Goals · Ideal Week · Monthly & Weekly planners (Big 3) · Habit tracker ·
 Meeting notes & actions (auto-numbered REFs) · Master action tracker · Waiting On (3 chase boxes + escalate) ·
-Stakeholder map & logs · Project trackers (6-month) · Ideas · End-of-week review · Backup/restore.
+Stakeholder map & logs · Project trackers (6-month) · Ideas · End-of-week review · Backup/restore ·
+quick-capture (floating **+** button on every screen to add an Action, Meeting or Idea without navigating) ·
+local reminders (Settings → Reminders: a notification when a meeting is starting soon, and a once-a-day nudge
+for actions due or overdue, while the app is open or installed on your Home Screen).
 
 ### Run / install
 It is plain static files (no build step): `index.html`, `manifest.webmanifest`, `sw.js`, icons.
@@ -33,9 +36,12 @@ Then visit `http://localhost:8080`.
 
 ### Features
 
-- Add tasks or reminders with an optional due date/time, type, and priority.
+- Add tasks or reminders with an optional due date/time, type, priority, tags, and a repeat schedule (daily/weekly/monthly).
 - Summary cards for **Total**, **Overdue**, **Due Today**, **Upcoming**, and **Completed** counts — click a card to filter the list.
-- Filter tabs for the same categories, plus one-click "Clear completed".
+- Filter tabs for the same categories, a text search box, and a tag filter, plus one-click "Clear completed".
+- Edit any item in place (✎), or delete it (×).
+- Completing a recurring item automatically creates its next occurrence.
+- Optional browser notifications for items that become due or overdue while the page is open ("🔔 Enable reminders").
 - Data persists locally in the browser via `localStorage`.
 - Light/dark theme aware, responsive layout.
 

@@ -296,6 +296,8 @@ a.stat{display:block}
 </div>
 <div id="toast"></div>
 <div id="sheet"></div>
+<div id="quicksheet"></div>
+<button class="fab" id="fab" data-a="quickAdd" aria-label="Quick add">+</button>
 <datalist id="owners"></datalist>
 <datalist id="stakes"></datalist>
 <input type="file" id="file" accept="application/json,.json" hidden>
@@ -331,7 +333,7 @@ const addQ=(q,n)=>{let[y,k]=q.split('-Q').map(Number);k+=n;while(k>4){k-=4;y++}w
 /* ---------- state ---------- */
 const COLORS=['#F5A623','#7B68EE','#5CB85C','#E8654A','#2E4373'];
 function defaults(){return{v:1,name:'Dave',year:new Date().getFullYear(),nextNo:1,nextA:1,
-  tagDefs:{fn:['Base Rate','RFR','Lombard','Invoice Fin','Trade','Supply Chain','Recs','Reg','PBM','Change'],oth:['ILCO','India Board','Product','Mike LT','Sapna LT','Sapna']},goals:{},ideal:{},meetings:[],actions:[],stakeholders:[],dayNotes:{},weeks:{},habits:{},projects:[],ideas:[]}}
+  tagDefs:{fn:['Base Rate','RFR','Lombard','Invoice Fin','Trade','Supply Chain','Recs','Reg','PBM','Change'],oth:['ILCO','India Board','Product','Mike LT','Sapna LT','Sapna']},goals:{},ideal:{},meetings:[],actions:[],stakeholders:[],dayNotes:{},weeks:{},habits:{},projects:[],ideas:[],remindersSeen:{}}}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY));return Object.assign(defaults(),r||{})}catch(e){return defaults()}}
 let S=load();
 let saveT;
@@ -345,7 +347,7 @@ function post(p,v){ // side effects of edits
   const m=p.match(/^actions\.(\d+)\.status$/);
   if(m){const a=S.actions[+m[1]];if(v==='done')a.closed=today();else delete a.closed}
 }
-const UI={q:qOf(today()),mk:mkOf(today()),day:today(),wk:monOf(today()),hk:mkOf(today()),rk:monOf(today()),brush:1,mf:'',af:'open',aq:'',wf:'open',pf:'',tf:'',sheet:null,focus:null};
+const UI={q:qOf(today()),mk:mkOf(today()),day:today(),wk:monOf(today()),hk:mkOf(today()),rk:monOf(today()),brush:1,mf:'',af:'open',aq:'',wf:'open',pf:'',tf:'',sheet:null,focus:null,quickOpen:false};
 
 /* ---------- ensure helpers ---------- */
 function ensureWeek(wk){const w=S.weeks[wk]||(S.weeks[wk]={});
@@ -371,6 +373,32 @@ const openMine=()=>S.actions.map((a,i)=>[a,i]).filter(([a])=>isMine(a.owner)&&a.
 const openOthers=()=>S.actions.map((a,i)=>[a,i]).filter(([a])=>!isMine(a.owner)&&a.status!=='done');
 const byDue=(x,y)=>(x[0].due||'9999').localeCompare(y[0].due||'9999');
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2200)}
+
+/* ---------- reminders ---------- */
+const notifSupported=()=>typeof Notification!=='undefined';
+const notifGranted=()=>notifSupported()&&Notification.permission==='granted';
+const notifDenied=()=>notifSupported()&&Notification.permission==='denied';
+function checkReminders(){
+  if(!notifGranted())return;
+  const t=today(),now=new Date(),nowMin=now.getHours()*60+now.getMinutes();
+  S.remindersSeen=S.remindersSeen||{};
+  let changed=false;
+  S.meetings.forEach(m=>{
+    if(m.date!==t||!m.time)return;
+    const[hh,mm]=m.time.split(':').map(Number);if(isNaN(hh)||isNaN(mm))return;
+    const diff=(hh*60+mm)-nowMin,key='m'+m.id;
+    if(diff>=0&&diff<=15&&!S.remindersSeen[key]){
+      try{new Notification('Meeting starting soon',{body:`${m.title||'Untitled meeting'} at ${m.time}`,tag:key})}catch(e){}
+      S.remindersSeen[key]=true;changed=true;
+    }
+  });
+  const digestKey='digest-'+t,due=openMine().filter(([a])=>a.due&&a.due<=t);
+  if(due.length&&!S.remindersSeen[digestKey]){
+    try{new Notification("Dave's Action Organiser",{body:`${due.length} action${due.length===1?'':'s'} due or overdue today.`,tag:digestKey})}catch(e){}
+    S.remindersSeen[digestKey]=true;changed=true;
+  }
+  if(changed)dirty();
+}
 
 /* ---------- html helpers ---------- */
 const I=(p,o={})=>`<input${o.t?` type="${o.t}"`:''} class="${o.c||''}" data-p="${p}" value="${esc(gp(p))}" placeholder="${esc(o.ph||'')}"${o.l?` list="${o.l}"`:''}${o.r?' data-r="1"':''} autocomplete="off"${o.t?'':' autocapitalize="sentences"'}>`;
@@ -740,6 +768,8 @@ V.settings=()=>({t:'Settings & Backup',s:'Your data stays on this device',h:`
    <div class="row wrap"><button class="btn" data-a="export">Export backup</button><button class="btn ghost" data-a="import">Import backup</button></div>
    <div class="sm mut" style="margin-top:10px">${S.meetings.length} meetings · ${S.actions.length} actions · ${S.stakeholders.length} stakeholders · ${S.projects.length} projects · ${S.ideas.length} ideas</div></div>
   <div class="card"><h3>Install on iPhone / iPad</h3><p class="sm" style="margin:0">Open this page in Safari → Share → <b>Add to Home Screen</b>. It then opens full-screen like an app and works offline.</p></div>
+  <div class="card"><h3>Reminders</h3><p class="sm mut" style="margin-top:0">Get a local notification when a key meeting is starting soon, or a once-a-day nudge about actions due or overdue — while this is open in a tab or installed on your Home Screen.</p>
+   ${notifSupported()?`<button class="btn" data-a="enableReminders"${notifGranted()?' disabled':''}>${notifGranted()?'Reminders enabled ✓':notifDenied()?'Reminders blocked — allow in Settings':'Enable reminders'}</button>`:'<p class="sm mut">Not supported in this browser.</p>'}</div>
   <div class="card"><h3>Danger zone</h3><button class="btn danger" data-a="reset">Erase all data</button></div>`});
 
 /* ====================================================================
@@ -766,6 +796,7 @@ function render(keep){
   if(keep&&key===lastRoute)scrollTo(0,y);else scrollTo(0,0);
   lastRoute=key;
   renderSheet();
+  renderQuickAdd();
   if(UI.focus){const el=document.querySelector(`[data-p="${UI.focus}"]`);UI.focus=null;if(el)el.focus({preventScroll:false})}
 }
 function renderSheet(){
@@ -773,7 +804,15 @@ function renderSheet(){
   const cur=gp(UI.sheet)||[];
   const grp=(g,l)=>`<div class="lbl" style="margin-top:6px">${l}</div><div>${S.tagDefs[g].map(t=>`<button class="chip pick ${g==='oth'?'purple':'fn'}${cur.includes(t)?' on':''}" data-a="tagTog" data-t="${esc(t)}">${cur.includes(t)?'✓ ':''}${esc(t)}</button>`).join('')}</div>`;
   el.innerHTML=`<div class="sheetbg" data-a="sheetClose"></div><div class="sheet" role="dialog" aria-label="Choose tags"><div class="hd"><h3 style="font-size:13px">Tags</h3><button class="btn sm" data-a="sheetClose">Done</button></div>${grp('fn','Function')}${grp('oth','Other')}<div class="sm mut">Add or remove tags in Settings.</div></div>`}
-addEventListener('hashchange',()=>{UI.sheet=null;render(false)});
+function renderQuickAdd(){
+  const el=$('#quicksheet');if(!UI.quickOpen){el.innerHTML='';return}
+  el.innerHTML=`<div class="sheetbg" data-a="quickClose"></div><div class="sheet" role="dialog" aria-label="Quick add"><div class="hd"><h3 style="font-size:13px">Quick add</h3><button class="btn sm" data-a="quickClose">Close</button></div>
+   <div class="row" style="flex-direction:column;gap:8px;align-items:stretch">
+    <button class="btn amber" data-a="qaAction">+ Action</button>
+    <button class="btn ghost" data-a="qaMeeting">+ Meeting</button>
+    <button class="btn ghost" data-a="qaIdea">+ Idea</button>
+   </div></div>`}
+addEventListener('hashchange',()=>{UI.sheet=null;UI.quickOpen=false;render(false)});
 
 /* ---------- input handlers ---------- */
 document.addEventListener('input',e=>{
@@ -803,6 +842,11 @@ document.addEventListener('click',e=>{
   case 'afilter':UI.af=d.v;if(el.tagName!=='A')render(true);else{/* anchor navigates */}break;
   case 'tagPick':UI.sheet=d.p;if(!gp(d.p))sp(d.p,[]);renderSheet();break;
   case 'sheetClose':UI.sheet=null;save();render(true);break;
+  case 'quickAdd':UI.quickOpen=true;renderQuickAdd();break;
+  case 'quickClose':UI.quickOpen=false;renderQuickAdd();break;
+  case 'qaAction':{UI.quickOpen=false;const i=newAction();UI.focus=`actions.${i}.text`;if(route()[0]!=='actions')location.hash='#/actions';else render(true);break}
+  case 'qaMeeting':UI.quickOpen=false;newMeeting();break;
+  case 'qaIdea':{UI.quickOpen=false;S.ideas.unshift({id:uid(),t:'',d:today(),act:false,park:false,share:false});save();UI.focus='ideas.0.t';if(route()[0]!=='ideas')location.hash='#/ideas';else render(true);break}
   case 'tagTog':{const arr=(gp(UI.sheet)||[]).slice(),k=arr.indexOf(d.t);k<0?arr.push(d.t):arr.splice(k,1);sp(UI.sheet,arr);save();render(true);break}
   case 'tagfilter':UI.tf=d.v;UI.af='open';break;
   case 'addTagDef':{const n=$('#newtag').value.trim(),g=$('#newtaggrp').value;if(!n)break;if([...S.tagDefs.fn,...S.tagDefs.oth].some(t=>t.toLowerCase()===n.toLowerCase())){toast('That tag already exists');break}S.tagDefs[g].push(n);save();render(true);break}
@@ -834,6 +878,7 @@ document.addEventListener('click',e=>{
   case 'delIdea':if(confirm('Delete this idea?')){S.ideas.splice(I2,1);save();render(true)}break;
   case 'ideaToAction':{const x=S.ideas[I2];if(!x.t.trim()){toast('Write the idea first');break}const i=newAction({text:x.t.trim()});x.act=true;save();toast(`Created action ${S.actions[i].ref}`);render(true);break}
   case 'sendTop3':{const nw=ensureWeek(addD(UI.rk,7)),r=ensureWeek(UI.rk).rev.top3;let n=0;r.forEach((t,i)=>{if(t.trim()){nw.big3[i].t=t;n++}});save();toast(n?`Sent ${n} to next week's Big 3`:'Fill in next week\'s top 3 first');break}
+  case 'enableReminders':if(notifSupported())Notification.requestPermission().then(()=>{checkReminders();render(true)});break;
   case 'export':doExport();break;
   case 'import':$('#file').click();break;
   case 'reset':if(confirm('Erase ALL data on this device? This cannot be undone.')&&confirm('Really erase everything? Export a backup first if unsure.')){S=defaults();save();location.hash='#/today';render()}break;
@@ -870,6 +915,9 @@ function doImport(inp){
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 render();
+checkReminders();
+setInterval(checkReminders,60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkReminders()});
 </script>
 </body>
 </html>

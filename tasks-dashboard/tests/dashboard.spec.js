@@ -59,3 +59,68 @@ test("delete removes an item", async ({ page }) => {
   await expect(page.locator(".item")).toHaveCount(0);
   await expect(page.locator("#emptyState")).toBeVisible();
 });
+
+test("tags can be added and filtered", async ({ page }) => {
+  await page.goto("/");
+
+  await page.fill("#titleInput", "Tagged task");
+  await page.fill("#tagsInput", "work, urgent");
+  await page.click('#addForm button[type="submit"]');
+
+  await page.fill("#titleInput", "Untagged task");
+  await page.click('#addForm button[type="submit"]');
+
+  await expect(page.locator(".item")).toHaveCount(2);
+  await expect(page.locator(".tag-badge")).toHaveText(["#work", "#urgent"]);
+
+  await page.selectOption("#tagFilterSelect", "work");
+  await expect(page.locator(".item")).toHaveCount(1);
+  await expect(page.locator(".item-title")).toHaveText("Tagged task");
+});
+
+test("search narrows the list by title and tags", async ({ page }) => {
+  await page.goto("/");
+
+  await page.fill("#titleInput", "Buy groceries");
+  await page.click('#addForm button[type="submit"]');
+
+  await page.fill("#titleInput", "Call the bank");
+  await page.fill("#tagsInput", "finance");
+  await page.click('#addForm button[type="submit"]');
+
+  await page.fill("#searchInput", "finance");
+  await expect(page.locator(".item")).toHaveCount(1);
+  await expect(page.locator(".item-title")).toHaveText("Call the bank");
+
+  await page.fill("#searchInput", "groceries");
+  await expect(page.locator(".item")).toHaveCount(1);
+  await expect(page.locator(".item-title")).toHaveText("Buy groceries");
+});
+
+test("editing an item updates its title", async ({ page }) => {
+  await page.goto("/");
+
+  await page.fill("#titleInput", "Original title");
+  await page.click('#addForm button[type="submit"]');
+
+  await page.click(".edit-btn");
+  await page.fill(".edit-title", "Updated title");
+  await page.click('.edit-form button[type="submit"]');
+
+  await expect(page.locator(".item-title")).toHaveText("Updated title");
+});
+
+test("completing a recurring item spawns the next occurrence", async ({ page }) => {
+  await page.goto("/");
+
+  await page.fill("#titleInput", "Daily standup");
+  await page.fill("#dateInput", "2999-01-01");
+  await page.selectOption("#recurringInput", "daily");
+  await page.click('#addForm button[type="submit"]');
+
+  await expect(page.locator(".item")).toHaveCount(1);
+  await page.click(".item .item-checkbox");
+
+  await expect(page.locator(".item")).toHaveCount(2);
+  await expect(page.locator("#statTotal")).toHaveText("2");
+});

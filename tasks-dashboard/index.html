@@ -9,8 +9,13 @@
 <body>
   <div class="app">
     <header class="topbar">
-      <h1>Tasks &amp; Reminders</h1>
-      <p class="subtitle">Your summary dashboard</p>
+      <div class="topbar-row">
+        <div>
+          <h1>Tasks &amp; Reminders</h1>
+          <p class="subtitle">Your summary dashboard</p>
+        </div>
+        <button id="notifyBtn" class="ghost-btn" type="button" hidden>🔔 Enable reminders</button>
+      </div>
     </header>
 
     <section class="summary-grid" id="summaryGrid">
@@ -50,6 +55,13 @@
           <option value="medium" selected>Medium</option>
           <option value="high">High</option>
         </select>
+        <select id="recurringInput">
+          <option value="none" selected>Doesn't repeat</option>
+          <option value="daily">Repeats daily</option>
+          <option value="weekly">Repeats weekly</option>
+          <option value="monthly">Repeats monthly</option>
+        </select>
+        <input type="text" id="tagsInput" placeholder="tags, comma separated" maxlength="200" />
         <button type="submit">Add</button>
       </form>
     </section>
@@ -64,6 +76,13 @@
           <button class="filter-btn" data-filter="done">Completed</button>
         </div>
         <button id="clearDoneBtn" class="ghost-btn">Clear completed</button>
+      </div>
+
+      <div class="board-toolbar secondary">
+        <input type="search" id="searchInput" placeholder="Search tasks and tags…" />
+        <select id="tagFilterSelect">
+          <option value="">All tags</option>
+        </select>
       </div>
 
       <ul id="itemList" class="item-list"></ul>
