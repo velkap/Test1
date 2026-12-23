@@ -18,6 +18,21 @@ Host the folder on any HTTPS static host (e.g. GitHub Pages, Netlify), open the 
 then Share → **Add to Home Screen**. It then runs full-screen and offline.
 Locally: `python3 -m http.server` and open http://localhost:8000.
 
+
+### Effectiveness features
+- **Quick Add** (the "+" button or Ctrl/Cmd+K): type `Chase Sam on pricing fri @Lombard p1 +Priya ~30m #M12` and it picks out the date, tags, priority, owner, estimate and meeting.
+- **Today's plan**: plan the day against your capacity (default 6 h, includes imported meeting time), "Suggest day", and an end-of-day **Shutdown** that carries or drops what's left.
+- **Inbox** and **Next 7 days** views, a **Priority** flag on every action, and **Undo** when deleting an action.
+
+### Outlook calendar & Microsoft To Do (optional)
+A sign-in screen offers **Sign in with Microsoft** (single sign-on), **Preview with sample Outlook data**, or **Continue without signing in**.
+- **Calendar** → Outlook events appear on Today / Week / Month and in a "From Outlook" inbox; import one (or all) as a numbered meeting (M12). Outlook owns title/date/time/attendees; notes, actions, tags and ★ stay in the organiser.
+- **To Do** → tasks from the lists you choose become actions (categories matching your tags become tags). Done / due date / title sync both ways; "→ To Do" sends an organiser action to To Do as `[M12.3] title`.
+- **Fallback** → Settings → Import .ics file (no sign-in needed).
+
+Setup (one-off, in Microsoft Entra admin center → App registrations): New registration → platform *Single-page application* → redirect URI = the app's own address (shown in Settings → Connection setup) → delegated Microsoft Graph permissions `User.Read`, `Calendars.Read`, `Tasks.ReadWrite` (or `Tasks.Read`). Paste the Application (client) ID into the app, or set `MS_DEFAULTS.clientId` in `index.html`. Your IT admin may need to grant consent.
+It uses OAuth 2.0 authorization-code + PKCE directly from the browser: no backend, no client secret. Tokens are stored in a separate localStorage key and are never included in backups.
+
 ### Data
 Stored on-device (localStorage). Use Settings → Export / Import to back up or move data between devices.
 
