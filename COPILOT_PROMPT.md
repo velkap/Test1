@@ -6,6 +6,7 @@ Notes for you (not part of the prompt):
 - Output is large (~1,500 lines). If Copilot truncates, ask it to continue, or split into `index.html`, `app.css`, `app.js` and add them to the service-worker cache list.
 - Copilot cannot create binary files: make the three PNG icons (180/192/512) yourself if it can't.
 - Microsoft sign-in needs (a) the app hosted on HTTPS, and (b) an app registration in Microsoft Entra ID that you or your IT team create. Copilot cannot do either. Microsoft endpoint and permission names in this prompt are written from memory: the prompt tells Copilot to verify them, and you should too.
+- Design rationale: the "Effectiveness features" section is based on a web look at widely recommended task/planning apps (Todoist, Things 3, Sunsama, Akiflow, Motion). "Most effective" is not objectively measurable and most sources are editorial or vendor-written, so treat it as inspiration, not evidence. Sources: Todoist Quick Add help (todoist.com/help/articles/use-task-quick-add-in-todoist-va4Lhpzz), Sunsama daily planning and shutdown (sunsama.com/features/daily-planning-and-shutdown), Akiflow features (akiflow.com/features), Things 3 on the App Store, and 2026 roundups such as dev.to/jdekant/the-best-task-apps-of-2026-an-in-depth-review-5gi5. Motion-style fully automatic AI scheduling was deliberately NOT copied.
 - Not tested by the author: sign-in from an iOS Home Screen (standalone) web app, and a real Microsoft tenant.
 
 ---
@@ -37,7 +38,7 @@ You are a senior front-end engineer. I have attached a PDF ("Dave Organiser") co
 
 ## Data model (suggested)
 ```
-state = { name:'Dave', year, nextNo, nextA,
+state = { name:'Dave', year, nextNo, nextA, capHours:6,
   tagDefs:{ fn:[...], oth:[...] },
   ms:{ clientId, tenant:'organizations', hint, skipped, demo, autoSync:true, writeBack:true, autoImport:false,
        hideAllDay:false, readOnly:false, rangeBack:7, rangeFwd:30, lists:[ids], listsInit, listCache:[{id,name,wk}],
@@ -45,8 +46,9 @@ state = { name:'Dave', year, nextNo, nextA,
   cal:{ eventId:{ id,subject,date,time,end,isAllDay,cancelled,location,attendees[],imp,webLink,joinUrl,src:'outlook'|'ics' } },
   goals:{ 'YYYY-Qn':[3 goals {t,why,succ,links,miles:[{t,m,done}]}] },
   ideal:{ 'dayIdx-hour': brush1..5 },
-  meetings:[{id,no,date,time,title,attendees,objective,notes,key,prep, outlookId?,webLink?,joinUrl?,location?,change?,gone?}],
+  meetings:[{id,no,date,time,end,title,attendees,objective,notes,key,prep, outlookId?,webLink?,joinUrl?,location?,change?,gone?}],
   actions:[{id,ref,mid,n,text,owner,due,status:'prog'|'block'|'done',stake,asked,chased:0..3,closed,tags:[],
+            est:minutes, plan:'YYYY-MM-DD' (planned for that day), imp:'high'|'' (priority),
             todoId?,todoListId?,snap?:{title,due,done},mod?,sent?,imp?,todoGone?}],
   stakeholders:[{id,name,role,infl:'H'|'L',int:'H'|'L',stance:'+'|'0'|'-',wants,matters,objective,cad,str:{'YYYY-Qn':1..5},log:[{d,t,ref,fu}],next,topic}],
   dayNotes:{ date:text },
@@ -58,14 +60,14 @@ state = { name:'Dave', year, nextNo, nextA,
 Set `closed` to today's date when an action becomes done and clear it otherwise. Merge saved state over defaults on load so new fields never break old data.
 
 ## Screens and behaviour
-1. **Today**: greeting + date; Microsoft status bar (see below); five-step flow strip with live counts; stat tiles (Overdue, Due today, My open actions, Waiting on others); "Open actions by function / tag" counts linking to a filtered Master tracker; today's meetings plus un-imported Outlook events (each with an Import button); Weekly Big 3 (editable, tickable); today's tasks; overdue and due-today actions with a quick done button; Chase list (others' actions overdue or due within 2 days with fewer than 3 chases, plus a "Chased" button); stakeholder touchpoints due.
+1. **Today**: greeting + date; Microsoft status bar (see below); five-step flow strip with live counts; **Today's plan** card (see Effectiveness features); stat tiles (Overdue, Due today, My open actions, Waiting on others); "Open actions by function / tag" counts linking to a filtered Master tracker; today's meetings plus un-imported Outlook events (each with an Import button); Weekly Big 3 (editable, tickable); today's tasks; overdue and due-today actions with a quick done button; Chase list (others' actions overdue or due within 2 days with fewer than 3 chases, plus a "Chased" button); stakeholder touchpoints due.
 2. **Quarterly goals**: quarter navigator; 3 colour-coded goal cards (amber/coral/green): Goal, Why it matters, Success looks like, milestones (text, month, tick, add/remove). A "Linked project / refs" box shows linked projects, this week's linked Big 3 items and a free-text refs field.
 3. **Ideal week**: Mon–Fri, 9AM–8PM hourly grid. Pick a colour (Deep work amber, Meetings slate, Stakeholders purple, Gym/energy green, Admin/email coral, Erase) then tap blocks. Hours per category; "Clear grid".
 4. **Monthly planner**: month navigator; Mon–Sun grid (weekends shaded, today highlighted, ★ for key meetings, event titles on wide screens, dots on phones; un-imported Outlook events shown with a dashed outline). Tapping a day shows its meetings, Outlook events, actions due, a notes box and "+ Meeting". Below: "Key meetings this month — what must go well" (★ meetings with editable objective, Prep checkbox, M-ID).
 5. **Weekly planner**: week navigator; key meetings with Prep done; Weekly Big 3 (outcome, Goal 1/2/3 select, done tick); Mon–Sun day boxes (3 default tasks Mon–Fri, 1 at weekends; add/remove) showing that day's meetings, Outlook events (tap to import) and due actions as chips.
 6. **Habit tracker**: month navigator; month focus; habit rows with day-of-month tick cells in a horizontally scrolling table with a sticky name column; count and best streak; add/remove habits; new months copy previous names with empty ticks; end-of-month reflection.
 7. **Meetings**: searchable list (newest first) with ID, title, date/time, ★, open/total actions; at the top, the Microsoft status bar and a "From Outlook — next 14 days (not yet meetings)" card with Import / "Import all N". Detail page: ID badge, title, date, time, ★ key, attendees, objective, Prep done; for Outlook meetings a card with "Join" and "Open in Outlook" buttons, location, and a dismissible "Moved in Outlook (was …)" / "Cancelled in Outlook" / "Not found in Outlook any more" notice; notes; the meeting's actions (auto REF, text, owner, stakeholder, due, status dots, done tick, delete, tags) with "+ Action". Delete the meeting after confirmation (also deletes its actions).
-8. **Master action tracker**: all actions; filters (Open, Mine, Overdue, Today, Blocked, Done, All); search (also matches tags); tag filter (All / Untagged / each tag); source filter (All / From To Do / Created here); sorted by due date; REF links to its meeting; overdue dates in coral; inline editing.
+8. **Master action tracker**: all actions; filters (Open, Inbox (n), Next 7 days, Mine, Overdue, Today, Blocked, Done, All); search (also matches tags); tag filter (All / Untagged / each tag); source filter (All / From To Do / Created here); sorted by due date; REF links to its meeting; overdue dates in coral; inline editing.
 9. **Waiting On**: actions whose owner isn't me: Who, What I need, Ref, Asked date, Due, three Chased checkboxes (tapping box n sets chased = n, tapping the current top box lowers it), status. "escalate" chip at 3 chases when not done. Open / Incl. done toggle; "+ Add" (asks who).
 10. **Stakeholders**: 2×2 map (Influence vs Interest: Keep satisfied, Manage closely [highlighted], Monitor, Keep informed) with name chips + editable register (name, role, stance +/0/−, wants, link to log). Log page: name, role, influence H/L, interest H/L, what matters to them, my long-term objective, cadence (Weekly/Fortnightly/Monthly/Quarterly/Ad hoc), relationship strength 1–5 for Q1–Q4, linked open actions (matched by stakeholder name), conversation & commitment log (date, discussed/agreed, action/ref, follow-up by), next touchpoint and topic to raise.
 11. **Projects** (3–6 months): list with latest RAG; detail with name, sponsor, start, end, linked quarterly goal, objective, 6-month roadmap (month label + notes), major milestones table (milestone, month, target, actual, status dots, ref), monthly health check M1–M6 (R/A/G, %, update, escalate tick), Blockers/decisions and Next steps (REF).
@@ -80,6 +82,22 @@ Set `closed` to today's date when an action becomes done and clear it otherwise.
 - Default Function tags: Base Rate, RFR, Lombard, Invoice Fin, Trade, Supply Chain, Recs, Reg, PBM, Change.
 - Default Other tags: ILCO, India Board, Product, Mike LT, Sapna LT, Sapna.
 - Settings can add/remove tags (removal strips it from all actions after confirmation).
+
+## Effectiveness features (informed by Todoist, Things 3, Sunsama and Akiflow)
+Add these on top of the base app. Keep each simple, deterministic and local (no AI service).
+1. **Quick Add (Todoist-style natural language)**: a floating "+" button (bottom-right, above the tab bar; bottom-right of the page on iPad) and the keyboard shortcut Ctrl/Cmd + K open a bottom sheet with one text field (font >= 16px, auto-focused, Enter submits from anywhere in the sheet, Esc closes). As the user types, parse and show preview chips without losing focus (update only the preview element):
+   - **Dates**: `today`, `tomorrow` (`tmr`), weekday names (`fri`, `next monday`, `on friday` = the next such day strictly after today), `next week` (= next Monday), `in 3 days` / `in 2 weeks`, `5 jan` / `jan 5th`, `25/12` (day/month, optional year; if already past, roll to next year). Validate real calendar dates. A "×" on the date chip stops date parsing for that entry so the words stay in the title (e.g. "Monthly report" must not become a date).
+   - `@Tag` matches a tag name ignoring case, spaces and punctuation (`@baserate` = Base Rate) or a unique prefix; unknown `@words` stay in the text.
+   - `p1` = priority (importance high). `~30m`, `~1h`, `~1h30m` = time estimate. `+Name` = owner (match existing stakeholders/owners by full name, prefix or first name, else capitalise the typed name) so it lands on Waiting On. `#M12` attaches the action to an existing meeting M12 (ref becomes M12.n; ignore unknown meeting numbers).
+   - Checkbox "Add to today's plan". After adding, close the sheet and toast "Added M12.4 · due Fri 25 Dec".
+2. **Today's plan (Sunsama-style capacity-aware daily plan)**: a Today card with a progress bar of planned time vs capacity. Settings has "Hours I can plan per day" (default 6). Time used = known meeting minutes today (imported Outlook meetings store `end`) + estimate of each planned action (default 30 min if none). Colour the bar green / amber above 85% / coral when over, and when over say "over by 1h 15m: move something to tomorrow". Each planned row has a done tick, text, estimate select (15m, 30m, 45m, 1h, 1h 30m, 2h, 3h, 4h) and a remove "×". Planned items from earlier days that are not done show as "carried over".
+   - "+ Plan" opens a sheet listing planned items (checked) then candidates (open, mine, not already planned) ordered: overdue, due today, priority, due within 3 days, other dated, undated. Tick to add/remove; preserve the sheet's scroll position on each toggle.
+   - "Suggest day" adds, in that order, only urgent items (overdue, due today, priority, due within 3 days; never blocked ones) that still fit in the remaining capacity, then toasts the result.
+   - "Shutdown" opens a sheet: how many actions were closed today (and about how much planned time was done), each unfinished planned item with buttons "Tomorrow" (next working day; "Monday" on Fridays) and "Drop" (removes from the plan only; the action stays in the tracker), "Carry all to tomorrow", a link to the weekly review on Fridays, and "Close the day".
+3. **Inbox and horizon views (Things 3 / Akiflow)**: Master tracker filters "Inbox" (open, mine, no due date, not planned; show the count in the label) and "Next 7 days" (open and due within 7 days, including overdue). Today's plan card shows an "Inbox · N to triage" link when there are inbox items.
+4. **Priority flag**: every action row has a "☆ Priority" / "❗ Priority" toggle chip (stored as `imp`). It syncs to To Do importance for linked tasks.
+5. **Undo instead of confirm for deleting an action**: snapshot state, delete, show a toast with an "Undo" button for ~7 s that restores the snapshot. (Keep confirmations for deleting meetings, projects, stakeholders and for erase-all.)
+6. Layout robustness: grid children must have `min-width: 0` and card headers must wrap so long button rows never make the page wider than the phone screen. Test every screen at 390px for horizontal overflow (`documentElement.scrollWidth === clientWidth`).
 
 ## Login screen / single sign-on
 - A full-screen navy overlay shown on first launch (when `ms.skipped` is false and not connected) with the app's cover branding (the "DAVE'S / ACTION ORGANISER / Meetings → Actions → Stakeholders → Done" look from the PDF cover) and a white card containing:
@@ -141,9 +159,10 @@ Set `closed` to today's date when an action becomes done and clear it otherwise.
 3. Tags.
 4. Planners: goals, ideal week, month, week, habits.
 5. Stakeholders, projects, ideas, weekly review, guide.
-6. Login/SSO screen, Microsoft sign-in (PKCE), token storage, Graph client, Settings panel, **demo mode**.
-7. Calendar read + import as meetings + de-duplication + change/cancel notices.
-8. To Do read + import as actions, two-way sync, "→ To Do", tag mapping, source filter.
-9. `.ics` fallback, README (setup steps for the Entra app registration, redirect URI, permissions, hosting on HTTPS).
+6. Effectiveness features: Quick Add, Today's plan + shutdown, Inbox / Next 7 days filters, priority flag, undo, overflow checks.
+7. Login/SSO screen, Microsoft sign-in (PKCE), token storage, Graph client, Settings panel, **demo mode**.
+8. Calendar read + import as meetings + de-duplication + change/cancel notices.
+9. To Do read + import as actions, two-way sync, "→ To Do", tag mapping, source filter.
+10. `.ics` fallback, README (setup steps for the Entra app registration, redirect URI, permissions, hosting on HTTPS).
 
 After each stage, list what you built, what to test, and any API or permission detail I should verify in Microsoft's docs.

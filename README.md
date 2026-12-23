@@ -19,6 +19,11 @@ then Share → **Add to Home Screen**. It then runs full-screen and offline.
 Locally: `python3 -m http.server` and open http://localhost:8000.
 
 
+### Effectiveness features
+- **Quick Add** (the "+" button or Ctrl/Cmd+K): type `Chase Sam on pricing fri @Lombard p1 +Priya ~30m #M12` and it picks out the date, tags, priority, owner, estimate and meeting.
+- **Today's plan**: plan the day against your capacity (default 6 h, includes imported meeting time), "Suggest day", and an end-of-day **Shutdown** that carries or drops what's left.
+- **Inbox** and **Next 7 days** views, a **Priority** flag on every action, and **Undo** when deleting an action.
+
 ### Outlook calendar & Microsoft To Do (optional)
 A sign-in screen offers **Sign in with Microsoft** (single sign-on), **Preview with sample Outlook data**, or **Continue without signing in**.
 - **Calendar** → Outlook events appear on Today / Week / Month and in a "From Outlook" inbox; import one (or all) as a numbered meeting (M12). Outlook owns title/date/time/attendees; notes, actions, tags and ★ stay in the organiser.

@@ -58,12 +58,12 @@ svg.i{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke
 .card.tint{background:var(--tint)}
 .card.amber{background:#FFF8EA;border-color:var(--amber)}
 .card h3,.lbl{margin:0 0 8px;font-size:11px;letter-spacing:.8px;text-transform:uppercase;color:var(--mut);font-weight:700}
-.hd{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.hd{display:flex;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}
 .hd h3{margin:0;flex:1}
 .band{border-radius:10px 10px 0 0;padding:9px 14px;color:#fff;font-weight:800;font-size:13px;letter-spacing:.6px;text-transform:uppercase;display:flex;align-items:center;gap:8px}
 .band.amber{background:var(--amber)}.band.coral{background:var(--coral)}.band.navy{background:var(--navy)}.band.slate{background:var(--slate)}.band.purple{background:var(--purple)}.band.green{background:var(--green)}
 .bandbody{background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:14px;margin-bottom:14px}
-.grid{display:grid;gap:14px}
+.grid{display:grid;gap:14px}.grid>*{min-width:0}
 .g2{grid-template-columns:1fr}.g3{grid-template-columns:1fr}.g4{grid-template-columns:1fr 1fr}
 @media(min-width:700px){.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}}
 .row{display:flex;gap:8px;align-items:center}
@@ -284,7 +284,9 @@ a.stat{display:block}
 #toast{position:fixed;left:50%;bottom:calc(84px + var(--sab));transform:translate(-50%,20px);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:90vw;text-align:center;border-left:5px solid var(--amber)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 @media(min-width:900px){#toast{bottom:28px}}
-.fab{position:fixed;right:16px;bottom:calc(84px + var(--sab));z-index:15;width:56px;height:56px;border-radius:50%;background:var(--amber);color:var(--navy);border:0;font-size:30px;font-weight:700;box-shadow:0 4px 14px rgba(27,42,78,.35)}
+.bar{height:10px;border-radius:6px;background:#E4E8F4;overflow:hidden}.bar i{display:block;height:100%;background:var(--green);transition:width .3s}.bar i.warn{background:var(--amber)}.bar i.over{background:var(--coral)}
+#toast.undo{pointer-events:auto}#toast .undo{background:var(--amber);color:var(--navy);border:0;border-radius:8px;padding:4px 12px;font-weight:800;margin-left:8px;min-height:30px}
+.fab{position:fixed;right:16px;bottom:calc(84px + var(--sab));z-index:15;width:54px;height:54px;border-radius:50%;background:var(--amber);color:var(--navy);border:0;font-size:30px;font-weight:700;box-shadow:0 4px 14px rgba(27,42,78,.35)}
 @media(min-width:900px){.fab{bottom:28px;right:28px}}
 .morelist a{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:8px;font-weight:700}
 .morelist svg{width:22px;height:22px;color:var(--slate)}
@@ -304,6 +306,7 @@ a.stat{display:block}
   </div>
   <nav class="tabs" id="tabs"></nav>
 </div>
+<button class="fab" id="fab" data-a="qa" aria-label="Quick add (Ctrl/Cmd+K)">+</button>
 <div id="toast"></div>
 <div id="sheet"></div>
 <div id="gate" style="display:none"></div>
@@ -343,7 +346,7 @@ const addQ=(q,n)=>{let[y,k]=q.split('-Q').map(Number);k+=n;while(k>4){k-=4;y++}w
 /* ---------- state ---------- */
 const COLORS=['#F5A623','#7B68EE','#5CB85C','#E8654A','#2E4373'];
 function defaults(){return{v:1,name:'Dave',year:new Date().getFullYear(),nextNo:1,nextA:1,
-  ms:{clientId:'',tenant:'organizations',hint:'',skipped:false,demo:false,autoSync:true,writeBack:true,autoImport:false,hideAllDay:false,readOnly:false,rangeBack:7,rangeFwd:30,lists:[],listsInit:false,listCache:[],sendList:'',lastSync:0,err:''},cal:{},tagDefs:{fn:['Base Rate','RFR','Lombard','Invoice Fin','Trade','Supply Chain','Recs','Reg','PBM','Change'],oth:['ILCO','India Board','Product','Mike LT','Sapna LT','Sapna']},goals:{},ideal:{},meetings:[],actions:[],stakeholders:[],dayNotes:{},weeks:{},habits:{},projects:[],ideas:[]}}
+  ms:{clientId:'',tenant:'organizations',hint:'',skipped:false,demo:false,autoSync:true,writeBack:true,autoImport:false,hideAllDay:false,readOnly:false,rangeBack:7,rangeFwd:30,lists:[],listsInit:false,listCache:[],sendList:'',lastSync:0,err:''},cal:{},capHours:6,tagDefs:{fn:['Base Rate','RFR','Lombard','Invoice Fin','Trade','Supply Chain','Recs','Reg','PBM','Change'],oth:['ILCO','India Board','Product','Mike LT','Sapna LT','Sapna']},goals:{},ideal:{},meetings:[],actions:[],stakeholders:[],dayNotes:{},weeks:{},habits:{},projects:[],ideas:[]}}
 function load(){try{const r=JSON.parse(localStorage.getItem(KEY));return Object.assign(defaults(),r||{})}catch(e){return defaults()}}
 let S=load();S.ms=Object.assign(defaults().ms,S.ms);S.cal=S.cal||{};
 let saveT;
@@ -358,7 +361,7 @@ function post(p,v){ // side effects of edits
   const m=p.match(/^actions\.(\d+)\.status$/);
   if(m){const a=S.actions[+m[1]];if(v==='done')a.closed=today();else delete a.closed}
 }
-const UI={q:qOf(today()),mk:mkOf(today()),day:today(),wk:monOf(today()),hk:mkOf(today()),rk:monOf(today()),brush:1,mf:'',af:'open',aq:'',wf:'open',pf:'',tf:'',src:'all',sheet:null,gateSetup:false,syncing:false,focus:null};
+const UI={q:qOf(today()),mk:mkOf(today()),day:today(),wk:monOf(today()),hk:mkOf(today()),rk:monOf(today()),brush:1,mf:'',af:'open',aq:'',wf:'open',pf:'',tf:'',src:'all',qa:false,qaText:'',qaNoDate:false,qaPlan:false,planSheet:false,shutSheet:false,undo:null,sheet:null,gateSetup:false,syncing:false,focus:null};
 
 /* ---------- ensure helpers ---------- */
 function ensureWeek(wk){const w=S.weeks[wk]||(S.weeks[wk]={});
@@ -383,7 +386,7 @@ function newAction(o={}){
 const openMine=()=>S.actions.map((a,i)=>[a,i]).filter(([a])=>isMine(a.owner)&&a.status!=='done');
 const openOthers=()=>S.actions.map((a,i)=>[a,i]).filter(([a])=>!isMine(a.owner)&&a.status!=='done');
 const byDue=(x,y)=>(x[0].due||'9999').localeCompare(y[0].due||'9999');
-function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2200)}
+function toast(msg,undo){const t=$('#toast');t.innerHTML=esc(msg)+(undo?' <button class="undo" data-a="undo">Undo</button>':'');t.classList.toggle('undo',!!undo);t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),undo?7000:2200)}
 
 /* ---------- html helpers ---------- */
 const I=(p,o={})=>`<input${o.t?` type="${o.t}"`:''} class="${o.c||''}" data-p="${p}" value="${esc(gp(p))}" placeholder="${esc(o.ph||'')}"${o.l?` list="${o.l}"`:''}${o.r?' data-r="1"':''} autocomplete="off"${o.t?'':' autocapitalize="sentences"'}>`;
@@ -460,6 +463,7 @@ V.today=()=>{
     <div class="row wrap">${[...S.tagDefs.fn,...S.tagDefs.oth].map(t=>[t,S.actions.filter(a=>a.status!=='done'&&(a.tags||[]).includes(t)).length]).filter(x=>x[1]).map(([t,n])=>`<a class="chip ${tagKind(t)}" href="#/actions" data-a="tagfilter" data-v="${esc(t)}">${esc(t)} · ${n}</a>`).join('')||'<span class="empty">Tag actions with a function and they will be counted here.</span>'}</div></div>
   <div class="grid g2">
    <div>
+    ${planCard(t)}
     <div class="card"><div class="hd"><h3>Today's meetings</h3><button class="btn sm ghost" data-a="newMeeting">+ Add</button></div>
       ${list(tm,([m])=>`<a class="mrow" href="#/meetings/${m.no}"><span class="mid">M${m.no}</span><div class="tx"><b>${esc(m.title||'Untitled meeting')}</b><small class="mut">${esc(m.time||'')}${m.attendees?' · '+esc(m.attendees):''}</small></div>${m.key?'<span class="chip amber">★ key</span>':''}</a>`)}${calOn(t).map(evRow).join('')}${(!tm.length&&!calOn(t).length)?'<div class="empty">No meetings today.</div>':''}
     </div>
@@ -629,9 +633,10 @@ function arow(i){const a=S.actions[i],od=a.due&&a.due<today()&&a.status!=='done'
 V.actions=()=>{
   const t=today(),f=UI.af,q=UI.aq.toLowerCase();
   let list=S.actions.map((a,i)=>[a,i]);
-  const F2={open:([a])=>a.status!=='done',mine:([a])=>a.status!=='done'&&isMine(a.owner),overdue:([a])=>a.status!=='done'&&a.due&&a.due<t,today:([a])=>a.status!=='done'&&a.due===t,blocked:([a])=>a.status==='block',done:([a])=>a.status==='done',all:()=>true};
+  const F2={open:([a])=>a.status!=='done',inbox:([a])=>a.status!=='done'&&isMine(a.owner)&&!a.due&&!a.plan,week:([a])=>a.status!=='done'&&a.due&&a.due<=addD(t,7),mine:([a])=>a.status!=='done'&&isMine(a.owner),overdue:([a])=>a.status!=='done'&&a.due&&a.due<t,today:([a])=>a.status!=='done'&&a.due===t,blocked:([a])=>a.status==='block',done:([a])=>a.status==='done',all:()=>true};
   list=list.filter(F2[f]||F2.open).filter(([a])=>!q||(a.text+a.ref+a.owner+a.stake+(a.tags||[]).join(' ')).toLowerCase().includes(q)).filter(([a])=>tagOk(a)).filter(([a])=>UI.src==='todo'?!!a.todoId:UI.src==='local'?!a.todoId:true).sort(f==='done'?(x,y)=>(y[0].closed||'').localeCompare(x[0].closed||''):byDue);
-  const opts=[['open','Open'],['mine','Mine'],['overdue','Overdue'],['today','Today'],['blocked','Blocked'],['done','Done'],['all','All']];
+  const inboxN=S.actions.filter(a=>a.status!=='done'&&isMine(a.owner)&&!a.due&&!a.plan).length;
+  const opts=[['open','Open'],['inbox','Inbox'+(inboxN?' ('+inboxN+')':'')],['week','Next 7 days'],['mine','Mine'],['overdue','Overdue'],['today','Today'],['blocked','Blocked'],['done','Done'],['all','All']];
   return{t:'Master Action Tracker',s:'All open actions in one place — REF links back to the source meeting',
   r:`<button class="btn amber sm" data-a="newAction">+ Action</button>`,h:`
   <div class="card tint"><div class="row wrap"><div class="seg" style="overflow-x:auto">${opts.map(([v,l])=>`<button class="${f===v?'on':''}" data-a="afilter" data-v="${v}">${l}</button>`).join('')}</div>
@@ -749,6 +754,7 @@ V.more=()=>({t:'More',s:`${S.name}'s Action Organiser`,h:`<div class="morelist">
 /* ---------- SETTINGS ---------- */
 V.settings=()=>({t:'Settings & Backup',s:'Your data stays on this device',h:`
   <div class="card"><div class="field"><label>Your name</label>${I('name',{r:1})}</div><div class="field"><label>Year</label>${I('year',{t:'number'})}</div></div>
+  <div class="card"><h3>Daily planning</h3><div class="field" style="grid-template-columns:210px 1fr"><label>Hours I can plan per day</label>${I('capHours',{t:'number'})}</div><div class="sm mut">Today's plan warns when meetings + planned actions go over this.</div></div>
   ${msSettings()}
   <div class="card"><h3>Tags</h3>
    ${[['fn','Functions'],['oth','Other tags']].map(([g,l])=>`<div class="lbl" style="margin-top:8px">${l}</div><div class="row wrap">${S.tagDefs[g].map(t=>`<span class="chip ${g==='fn'?'fn':'purple'}">${esc(t)}<button class="x" style="width:22px;height:22px;font-size:16px" data-a="delTagDef" data-g="${g}" data-t="${esc(t)}" aria-label="Remove ${esc(t)}">×</button></span>`).join('')}</div>`).join('')}
@@ -758,6 +764,105 @@ V.settings=()=>({t:'Settings & Backup',s:'Your data stays on this device',h:`
    <div class="sm mut" style="margin-top:10px">${S.meetings.length} meetings · ${S.actions.length} actions · ${S.stakeholders.length} stakeholders · ${S.projects.length} projects · ${S.ideas.length} ideas</div></div>
   <div class="card"><h3>Install on iPhone / iPad</h3><p class="sm" style="margin:0">Open this page in Safari → Share → <b>Add to Home Screen</b>. It then opens full-screen like an app and works offline.</p></div>
   <div class="card"><h3>Danger zone</h3><button class="btn danger" data-a="reset">Erase all data</button></div>`});
+
+/* ====================================================================
+   EFFECTIVENESS FEATURES (informed by Todoist, Things 3, Sunsama, Akiflow)
+   Quick Add (natural language) · Today's plan with capacity + shutdown ·
+   Inbox / Next-7-days views · Priority flag · Undo on delete
+   ==================================================================== */
+const WD={mon:1,monday:1,tue:2,tues:2,tuesday:2,wed:3,weds:3,wednesday:3,thu:4,thur:4,thurs:4,thursday:4,fri:5,friday:5,sat:6,saturday:6,sun:0,sunday:0};
+const MONTHS={jan:0,january:0,feb:1,february:1,mar:2,march:2,apr:3,april:3,may:4,jun:5,june:5,jul:6,july:6,aug:7,august:7,sep:8,sept:8,september:8,oct:9,october:9,nov:10,november:10,dec:11,december:11};
+const MON_RE='jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+const normTag=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
+const nextWd=(target,from)=>{let k=(target-pd(from).getDay()+7)%7;if(k===0)k=7;return addD(from,k)};
+const nextWork=d=>{let n=addD(d,1);const w=pd(n).getDay();return w===6?addD(n,2):w===0?addD(n,1):n};
+const EST=[[15,'15m'],[30,'30m'],[45,'45m'],[60,'1h'],[90,'1h 30m'],[120,'2h'],[180,'3h'],[240,'4h']];
+const fmtM=m=>m>=60?Math.floor(m/60)+'h'+(m%60?' '+(m%60)+'m':''):m+'m';
+const hmin=s=>{const[a,b]=String(s).split(':').map(Number);return a*60+b};
+const meetMins=d=>S.meetings.filter(m=>m.date===d&&m.time&&m.end).reduce((n,m)=>n+Math.max(0,hmin(m.end)-hmin(m.time)),0);
+function validDate(y,m,d){const dt=new Date(y,m,d);return dt.getFullYear()===y&&dt.getMonth()===m&&dt.getDate()===d?ymd(dt):''}
+
+/* Quick Add grammar:  text  tomorrow|fri|in 3 days|5 jan|25/12   @Tag   p1   +Owner   ~30m   #M12 */
+function qaParse(raw){
+  let s=' '+String(raw||'')+' ';const t=today(),o={text:'',due:'',tags:[],imp:false,owner:'',mid:null,est:0};
+  const all=[...S.tagDefs.fn,...S.tagDefs.oth];
+  s=s.replace(/\s@([\w-]+)(?=\s)/g,(m,x)=>{const n=normTag(x);let hit=all.find(v=>normTag(v)===n);
+    if(!hit){const c=all.filter(v=>normTag(v).startsWith(n));if(c.length===1)hit=c[0]}
+    if(hit){if(!o.tags.includes(hit))o.tags.push(hit);return ' '}return m});
+  s=s.replace(/\sp1(?=\s)/i,()=>{o.imp=true;return ' '});
+  s=s.replace(/\s\+([A-Za-z][\w.-]*)(?=\s)/,(m,x)=>{const raw1=x.replace(/_/g,' ').toLowerCase();
+    const names=[...new Set([...S.stakeholders.map(z=>z.name),...S.actions.map(z=>z.owner)])].filter(n=>n&&!isMine(n));
+    const hit=names.find(n=>n.toLowerCase()===raw1)||names.find(n=>n.toLowerCase().startsWith(raw1))||names.find(n=>n.toLowerCase().split(/\s+/)[0]===raw1);
+    o.owner=hit||x.replace(/_/g,' ').replace(/^./,c=>c.toUpperCase());return ' '});
+  s=s.replace(/\s#M?(\d+)(?=\s)/i,(m,x)=>{if(meetingByNo(x)>=0){o.mid=+x;return ' '}return m});
+  s=s.replace(/\s~(\d+(?:\.\d+)?)\s*(h|hr|hrs|m|min|mins)?(?:\s*(\d+)\s*m)?(?=\s)/i,(m,n,u,mm)=>{
+    o.est=/^h/i.test(u||'')?Math.round(+n*60)+(+mm||0):Math.round(+n);return ' '});
+  if(!UI.qaNoDate){
+    const R=[
+     [/\s(today|tod)(?=\s)/i,()=>t],
+     [/\s(tomorrow|tmrw|tmr|tom)(?=\s)/i,()=>addD(t,1)],
+     [/\sin\s+(\d{1,3})\s*(days?|d|weeks?|w)(?=\s)/i,m=>addD(t,+m[1]*(/^w/i.test(m[2])?7:1))],
+     [/\snext\s+week(?=\s)/i,()=>nextWd(1,t)],
+     [/\s(?:next\s+|on\s+|this\s+)?(mon(?:day)?|tue(?:s|sday)?|wed(?:s|nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)(?=\s)/i,m=>nextWd(WD[m[1].toLowerCase()],t)],
+     [/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?(?=\s)/,m=>{let y=m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):new Date().getFullYear();const r=validDate(y,+m[2]-1,+m[1]);return r&&!m[3]&&r<t?validDate(y+1,+m[2]-1,+m[1]):r}],
+     [new RegExp(`\\s(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MON_RE})(?:\\s+(\\d{4}))?(?=\\s)`,'i'),m=>{const mo=MONTHS[m[2].toLowerCase()],y=m[3]?+m[3]:new Date().getFullYear();const r=validDate(y,mo,+m[1]);return r&&!m[3]&&r<t?validDate(y+1,mo,+m[1]):r}],
+     [new RegExp(`\\s(${MON_RE})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=\\s)`,'i'),m=>{const mo=MONTHS[m[1].toLowerCase()],y=new Date().getFullYear();const r=validDate(y,mo,+m[2]);return r&&r<t?validDate(y+1,mo,+m[2]):r}]];
+    for(const[re,fn]of R){const m=s.match(re);if(!m)continue;const d=fn(m);if(!d)continue;o.due=d;s=s.replace(re,' ');break}
+  }
+  o.text=s.replace(/\s+/g,' ').trim();return o}
+const qaNextN=mid=>1+Math.max(0,...S.actions.filter(a=>a.mid===mid).map(a=>a.n||0));
+function qaPreview(){
+  const o=qaParse(UI.qaText),c=[];
+  if(o.due)c.push(`<span class="chip amber">📅 ${esc(fDay(o.due))}<button class="x" style="width:22px;height:22px;font-size:16px" data-a="qaNoDate" aria-label="Ignore date">×</button></span>`);
+  if(o.owner)c.push(`<span class="chip purple">→ ${esc(o.owner)} (waiting on)</span>`);
+  o.tags.forEach(t=>c.push(`<span class="chip ${tagKind(t)}">${esc(t)}</span>`));
+  if(o.imp)c.push('<span class="chip coral">❗ P1</span>');
+  if(o.est)c.push(`<span class="chip">⏱ ${fmtM(o.est)}</span>`);
+  if(o.mid)c.push(`<span class="chip">Ref M${o.mid}.${qaNextN(o.mid)}</span>`);
+  return c.join('')||'<span class="sm mut">Dates, @tags, p1, +owner, ~time and #M12 are picked out as you type.</span>'}
+function qaSheetHtml(){
+  return`<div class="sheetbg" data-a="sheetClose"></div><div class="sheet" role="dialog" aria-label="Quick add"><div class="hd"><h3 style="font-size:13px">Quick add</h3><button class="btn sm ghost" data-a="sheetClose">Cancel</button></div>
+  <input id="qatext" value="${esc(UI.qaText)}" placeholder="Chase Sam on pricing fri @Lombard p1 +Priya ~30m" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" style="border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px">
+  <div id="qapreview" class="row wrap" style="margin:10px 0;min-height:32px">${qaPreview()}</div>
+  <label class="row" style="margin:4px 0 12px">${`<input type="checkbox" class="amber" id="qaplan"${UI.qaPlan?' checked':''}>`}&nbsp;Add to today's plan</label>
+  <button class="btn amber" style="width:100%;min-height:46px" data-a="qaGo">Add action</button>
+  <div class="sm mut" style="margin-top:10px;line-height:1.6"><b>Date:</b> today · tomorrow · fri · next week · in 3 days · 5 jan · 25/12 &nbsp; <b>@Tag</b> (e.g. @Lombard, @ILCO) &nbsp; <b>p1</b> priority &nbsp; <b>+Name</b> owner (goes to Waiting On) &nbsp; <b>~30m</b> estimate &nbsp; <b>#M12</b> attach to meeting. Tap × on the date chip to keep those words as plain text. Shortcut: Ctrl/Cmd + K.</div></div>`}
+function qaAdd(){
+  const o=qaParse(UI.qaText);if(!o.text){toast('Type the action first');return}
+  const i=newAction({text:o.text,owner:o.owner||'Me',due:o.due,tags:o.tags,imp:o.imp?'high':'',est:o.est||0,mid:o.mid||null});
+  const a=S.actions[i];if(UI.qaPlan){a.plan=today();a.est=a.est||30}
+  closeSheets();save();toast(`Added ${a.ref}${o.due?' · due '+fDay(o.due):''}${o.owner?' · waiting on '+o.owner:''}`);render(true)}
+
+/* ---------- Today's plan (capacity-aware) + shutdown ---------- */
+const planned=()=>{const t=today();return S.actions.map((a,i)=>[a,i]).filter(([a])=>a.plan&&(a.plan===t||(a.plan<t&&a.status!=='done')))};
+const planScore=a=>{const t=today();return a.due&&a.due<t?0:a.due===t?1:a.imp==='high'?2:a.due&&a.due<=addD(t,3)?3:a.due?4:5};
+const planCandidates=()=>{const t=today();return openMine().filter(([a])=>!(a.plan&&a.plan<=t)).sort((x,y)=>planScore(x[0])-planScore(y[0])||byDue(x,y))};
+const planUsed=()=>meetMins(today())+planned().reduce((n,[a])=>n+(+a.est||30),0);
+function planSuggest(){
+  const t=today(),cap=(+S.capHours||6)*60;let used=planUsed(),n=0;
+  for(const[a]of planCandidates()){if(planScore(a)>3||a.status==='block')continue;const e=+a.est||30;if(used+e>cap)continue;a.plan=t;a.est=e;used+=e;n++}
+  save();toast(n?`Added ${n} action${n>1?'s':''} — plan is now ${fmtM(used)} of ${fmtM(cap)}`:'Nothing urgent left that fits today');render(true)}
+function planCard(t){
+  const P=planned(),cap=(+S.capHours||6)*60,mt=meetMins(t),pm=P.reduce((n,[a])=>n+(+a.est||30),0),tot=mt+pm,pct=Math.min(100,Math.round(tot/cap*100)),over=tot>cap;
+  const inbox=S.actions.filter(a=>a.status!=='done'&&isMine(a.owner)&&!a.due&&!a.plan).length;
+  return`<div class="card"><div class="hd"><h3>Today's plan</h3></div><div class="row wrap" style="margin-bottom:10px"><button class="btn sm ghost" data-a="planOpen">+ Plan</button><button class="btn sm ghost" data-a="planSuggest">Suggest day</button><span class="sp"></span><button class="btn sm" data-a="shutOpen">Shutdown</button></div>
+  <div class="bar"><i class="${over?'over':pct>85?'warn':''}" style="width:${pct}%"></i></div>
+  <div class="sm" style="margin:6px 0 8px;${over?'color:var(--coral);font-weight:700':'color:var(--mut)'}">${fmtM(tot)} of ${fmtM(cap)}${mt?` (meetings ${fmtM(mt)} + actions ${fmtM(pm)})`:''}${over?` — over by ${fmtM(tot-cap)}: move something to tomorrow`:''}</div>
+  ${P.map(([a,i])=>`<div class="item"><button class="chk${a.status==='done'?' on':''}" data-a="doneAct" data-i="${i}" aria-label="Done">✓</button><div class="tx"><b style="${a.status==='done'?'text-decoration:line-through;color:var(--mut)':''}">${esc(a.text||'(untitled)')}</b><small>${esc(a.ref)}${a.plan<t?' · carried over':''}${a.due?' · due '+fShort(a.due):''}</small></div>${SEL(`actions.${i}.est`,EST,{r:1}).replace('<select','<select style="width:88px;flex:none"')}<button class="x" data-a="planRm" data-i="${i}" aria-label="Remove from plan">×</button></div>`).join('')||'<div class="empty">Nothing planned. Tap “Suggest” or “+ Plan” to choose today\'s focus.</div>'}
+  ${inbox?`<a class="chip" style="margin-top:8px" href="#/actions" data-a="afilter" data-v="inbox">Inbox · ${inbox} to triage</a>`:''}</div>`}
+function planSheetHtml(){
+  const t=today(),rows=[...planned().filter(([a])=>a.status!=='done'),...planCandidates().slice(0,30)];
+  return`<div class="sheetbg" data-a="sheetClose"></div><div class="sheet" role="dialog" aria-label="Plan today"><div class="hd"><h3 style="font-size:13px">Choose today's focus</h3><button class="btn sm" data-a="sheetClose">Done</button></div>
+  ${rows.map(([a,i])=>{const on=a.plan&&a.plan<=t;return`<label class="item"><input type="checkbox" class="amber"${on?' checked':''} data-a="planTog" data-i="${i}" aria-label="Plan"><div class="tx"><b>${esc(a.text||'(untitled)')}</b><small>${esc(a.ref)}${a.due?' · due '+fShort(a.due):''}${a.due&&a.due<t?' · overdue':''}${a.imp==='high'?' · ❗ priority':''}${a.status==='block'?' · blocked':''}</small></div></label>`}).join('')||'<div class="empty">No open actions.</div>'}</div>`}
+function shutSheetHtml(){
+  const t=today(),P=planned(),open=P.filter(([a])=>a.status!=='done'),doneN=S.actions.filter(a=>a.closed===t).length,mins=P.filter(([a])=>a.status==='done').reduce((n,[a])=>n+(+a.est||30),0),fri=pd(t).getDay()===5;
+  return`<div class="sheetbg" data-a="sheetClose"></div><div class="sheet" role="dialog" aria-label="Shutdown"><div class="hd"><h3 style="font-size:13px">Shutdown — wrap up your day</h3><button class="btn sm ghost" data-a="sheetClose">Close</button></div>
+  <div class="card tint"><b>${doneN}</b> action${doneN===1?'':'s'} closed today${mins?` · ≈ ${fmtM(mins)} of planned work done`:''}</div>
+  ${open.length?`<div class="lbl">Still open from today's plan — what next?</div>${open.map(([a,i])=>`<div class="item"><div class="tx"><b>${esc(a.text||'(untitled)')}</b><small>${esc(a.ref)}</small></div><button class="btn sm" data-a="shutTom" data-i="${i}">${fri?'Monday':'Tomorrow'}</button><button class="btn sm ghost" data-a="shutDrop" data-i="${i}">Drop</button></div>`).join('')}<button class="btn" style="width:100%;margin-top:10px" data-a="shutAll">Carry all to ${fri?'Monday':'tomorrow'}</button><div class="sm mut" style="margin-top:6px">“Drop” only removes it from today's plan — it stays in your tracker.</div>`:'<div class="empty">Everything planned is done. 🎉</div>'}
+  ${fri?`<a class="btn ghost" style="display:block;text-align:center;margin-top:10px" href="#/review" data-a="sheetClose">It's Friday — do the weekly review</a>`:''}
+  <button class="btn amber" style="width:100%;margin-top:12px;min-height:46px" data-a="sheetClose">Close the day</button></div>`}
+function closeSheets(){UI.sheet=null;UI.qa=false;UI.planSheet=false;UI.shutSheet=false}
+const prioX=(a,i)=>`<button class="chip ${a.imp==='high'?'coral':'addtag'}" data-a="prio" data-i="${i}" aria-label="Toggle priority">${a.imp==='high'?'❗ Priority':'☆ Priority'}</button>`;
 
 /* ====================================================================
    MICROSOFT 365 — Outlook calendar + To Do / Tasks (Microsoft Graph)
@@ -862,7 +967,7 @@ function normEv(e,utc){
 function importEv(id){
   const e=S.cal[id];if(!e)return -1;
   let i=S.meetings.findIndex(m=>m.outlookId===id);if(i>=0)return i;
-  S.meetings.push({id:uid(),no:S.nextNo++,date:e.date,time:e.time,title:e.subject,attendees:e.attendees.join(', '),objective:'',notes:'',key:e.imp==='high',prep:false,outlookId:id,webLink:e.webLink,joinUrl:e.joinUrl,location:e.location});
+  S.meetings.push({id:uid(),no:S.nextNo++,date:e.date,time:e.time,end:e.end,title:e.subject,attendees:e.attendees.join(', '),objective:'',notes:'',key:e.imp==='high',prep:false,outlookId:id,webLink:e.webLink,joinUrl:e.joinUrl,location:e.location});
   return S.meetings.length-1}
 async function syncCalendar(){
   const from=addD(today(),-(+S.ms.rangeBack||0)),to=addD(today(),(+S.ms.rangeFwd||30)+1);
@@ -877,7 +982,7 @@ async function syncCalendar(){
     if(!m.outlookId||m.outlookId.startsWith('ics-'))return;
     const e=S.cal[m.outlookId];
     if(e){if((m.date!==e.date||m.time!==e.time)&&m.date&&e.date)m.change=`Moved in Outlook (was ${fDay(m.date)} ${m.time||''})`;
-      Object.assign(m,{date:e.date,time:e.time,title:e.subject,attendees:e.attendees.join(', ')||m.attendees,webLink:e.webLink,joinUrl:e.joinUrl,location:e.location});
+      Object.assign(m,{date:e.date,time:e.time,end:e.end,title:e.subject,attendees:e.attendees.join(', ')||m.attendees,webLink:e.webLink,joinUrl:e.joinUrl,location:e.location});
       m.gone=false;if(e.cancelled)m.change='Cancelled in Outlook'}
     else if(m.date>=from&&m.date<to)m.gone=true;});
   if(S.ms.autoImport)Object.values(S.cal).filter(e=>e.src==='outlook'&&!e.cancelled&&e.date>=today()&&!(e.isAllDay&&S.ms.hideAllDay)).forEach(e=>importEv(e.id));
@@ -919,7 +1024,7 @@ async function syncTodo(){
 }
 async function pushTodo(i){
   const a=S.actions[i];if(!a||!a.todoId||!canWrite())return;
-  const body={title:todoTitle(a),dueDateTime:dueBody(a.due)};
+  const body={title:todoTitle(a),dueDateTime:dueBody(a.due),importance:a.imp==='high'?'high':'normal'};
   const wasDone=a.snap?a.snap.done:false,isDone=a.status==='done';
   if(isDone!==wasDone)body.status=isDone?'completed':'notStarted';
   await graph(`/me/todo/lists/${a.todoListId}/tasks/${a.todoId}`,{method:'PATCH',body});
@@ -935,7 +1040,7 @@ async function sendTodo(i){
   a.sent=true;
   const t=await graph(`/me/todo/lists/${lid}/tasks`,{method:'POST',body:{title:todoTitle(a),importance:a.imp==='high'?'high':'normal',dueDateTime:dueBody(a.due),categories:a.tags||[]}});
   a.todoId=t.id;a.todoListId=lid;a.snap={title:a.text,due:a.due,done:a.status==='done'};save();toast(`Sent ${a.ref} to To Do`);render(true)}
-const todoX=(a,i)=>a.todoId?`<span class="chip green" title="Linked to a Microsoft To Do task">To Do ✓</span>${a.imp==='high'?'<span class="chip coral">❗ high</span>':''}${a.todoGone?'<span class="chip coral">removed in To Do</span>':''}`:(msConnected()&&!S.ms.readOnly?`<button class="chip addtag" data-a="sendTodo" data-i="${i}">→ To Do</button>`:'');
+const todoX=(a,i)=>prioX(a,i)+(a.todoId?`<span class="chip green" title="Linked to a Microsoft To Do task">To Do ✓</span>${a.todoGone?'<span class="chip coral">removed in To Do</span>':''}`:(msConnected()&&!S.ms.readOnly?`<button class="chip addtag" data-a="sendTodo" data-i="${i}">→ To Do</button>`:''));
 
 /* ---------- orchestration ---------- */
 function softRender(){const t=document.activeElement&&document.activeElement.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;render(true)}
@@ -1095,21 +1200,27 @@ function render(keep){
   if(UI.focus){const el=document.querySelector(`[data-p="${UI.focus}"]`);UI.focus=null;if(el)el.focus({preventScroll:false})}
 }
 function renderSheet(){
-  const el=$('#sheet');if(!UI.sheet){el.innerHTML='';return}
+  const el=$('#sheet'),keepTop=()=>{const x=el.querySelector('.sheet');return x?x.scrollTop:0},restore=t=>{const x=el.querySelector('.sheet');if(x)x.scrollTop=t};
+  if(UI.qa){if(el.querySelector('#qatext'))return;el.innerHTML=qaSheetHtml();const q=$('#qatext');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}return}
+  if(UI.planSheet){const t=keepTop();el.innerHTML=planSheetHtml();restore(t);return}
+  if(UI.shutSheet){const t=keepTop();el.innerHTML=shutSheetHtml();restore(t);return}
+  if(!UI.sheet){el.innerHTML='';return}
   const cur=gp(UI.sheet)||[];
   const grp=(g,l)=>`<div class="lbl" style="margin-top:6px">${l}</div><div>${S.tagDefs[g].map(t=>`<button class="chip pick ${g==='oth'?'purple':'fn'}${cur.includes(t)?' on':''}" data-a="tagTog" data-t="${esc(t)}">${cur.includes(t)?'✓ ':''}${esc(t)}</button>`).join('')}</div>`;
   el.innerHTML=`<div class="sheetbg" data-a="sheetClose"></div><div class="sheet" role="dialog" aria-label="Choose tags"><div class="hd"><h3 style="font-size:13px">Tags</h3><button class="btn sm" data-a="sheetClose">Done</button></div>${grp('fn','Function')}${grp('oth','Other')}<div class="sm mut">Add or remove tags in Settings.</div></div>`}
-addEventListener('hashchange',()=>{UI.sheet=null;render(false)});
+addEventListener('hashchange',()=>{closeSheets();render(false)});
 
 /* ---------- input handlers ---------- */
 document.addEventListener('input',e=>{
   const t=e.target;
+  if(t.id==='qatext'){UI.qaText=t.value;$('#qapreview').innerHTML=qaPreview();return}
   if(t.id==='msearch'){UI.mf=t.value;const pos=t.selectionStart;render(true);const n=$('#msearch');n.focus();n.setSelectionRange(pos,pos);return}
   if(t.id==='asearch'){UI.aq=t.value;const pos=t.selectionStart;render(true);const n=$('#asearch');n.focus();n.setSelectionRange(pos,pos);return}
   if(!t.dataset||!t.dataset.p||t.type==='checkbox'||t.tagName==='SELECT')return;
   sp(t.dataset.p,t.type==='number'&&t.value!==''?+t.value:t.value);touchAct(t.dataset.p);dirty()});
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.id==='qaplan'){UI.qaPlan=t.checked;return}
   if(t.id==='file'){doImport(t);return}
   if(t.id==='icsfile'){importICS(t);return}
   if(t.id==='srcfilter'){UI.src=t.value;render(true);return}
@@ -1119,6 +1230,11 @@ document.addEventListener('change',e=>{
   const v=t.type==='checkbox'?t.checked:(t.type==='number'&&t.value!==''?+t.value:t.value);
   sp(t.dataset.p,v);post(t.dataset.p,v);save();
   if(t.dataset.r)render(true)});
+
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!(S.ms&&!S.ms.skipped&&!msConnected())){e.preventDefault();UI.qa=true;UI.qaText='';UI.qaNoDate=false;UI.qaPlan=false;renderSheet();return}
+  if(e.key==='Enter'&&UI.qa&&e.target.tagName!=='BUTTON'){e.preventDefault();qaAdd();return}
+  if(e.key==='Escape'&&(UI.qa||UI.planSheet||UI.shutSheet||UI.sheet)){closeSheets();render(true)}});
 
 /* ---------- click actions ---------- */
 document.addEventListener('click',e=>{
@@ -1131,7 +1247,20 @@ document.addEventListener('click',e=>{
   case 'ui':UI[d.k]=d.v;if(d.day)UI.day=d.day;render(false);break;
   case 'afilter':UI.af=d.v;if(el.tagName!=='A')render(true);else{/* anchor navigates */}break;
   case 'tagPick':UI.sheet=d.p;if(!gp(d.p))sp(d.p,[]);renderSheet();break;
-  case 'sheetClose':UI.sheet=null;save();render(true);break;
+  case 'sheetClose':closeSheets();save();render(true);break;
+  case 'qa':UI.qa=true;UI.qaText='';UI.qaNoDate=false;UI.qaPlan=false;renderSheet();break;
+  case 'qaGo':qaAdd();break;
+  case 'qaNoDate':UI.qaNoDate=true;$('#qapreview').innerHTML=qaPreview();$('#qatext').focus();break;
+  case 'planOpen':UI.planSheet=true;renderSheet();break;
+  case 'planSuggest':planSuggest();break;
+  case 'planTog':{const a=S.actions[I2];if(a.plan&&a.plan<=today())delete a.plan;else{a.plan=today();a.est=a.est||30}save();render(true);break}
+  case 'planRm':delete S.actions[I2].plan;save();render(true);break;
+  case 'shutOpen':UI.shutSheet=true;renderSheet();break;
+  case 'shutTom':S.actions[I2].plan=nextWork(today());save();render(true);break;
+  case 'shutDrop':delete S.actions[I2].plan;save();render(true);break;
+  case 'shutAll':{let n=0;planned().forEach(([a])=>{if(a.status!=='done'){a.plan=nextWork(today());n++}});save();render(true);toast(`${n} carried over`);break}
+  case 'prio':{const a=S.actions[I2];a.imp=a.imp==='high'?'':'high';a.mod=Date.now();queuePush(I2);save();render(true);break}
+  case 'undo':if(UI.undo){S=JSON.parse(UI.undo);S.ms=Object.assign(defaults().ms,S.ms);S.cal=S.cal||{};UI.undo=null;save();$('#toast').classList.remove('show');render(true)}break;
   case 'tagTog':{const arr=(gp(UI.sheet)||[]).slice(),k=arr.indexOf(d.t);k<0?arr.push(d.t):arr.splice(k,1);sp(UI.sheet,arr);save();render(true);break}
   case 'tagfilter':UI.tf=d.v;UI.af='open';break;
   case 'addTagDef':{const n=$('#newtag').value.trim(),g=$('#newtaggrp').value;if(!n)break;if([...S.tagDefs.fn,...S.tagDefs.oth].some(t=>t.toLowerCase()===n.toLowerCase())){toast('That tag already exists');break}S.tagDefs[g].push(n);save();render(true);break}
@@ -1155,7 +1284,7 @@ document.addEventListener('click',e=>{
   case 'newAction':{const i=newAction({mid:d.mid?+d.mid:null});UI.focus=`actions.${i}.text`;if(!d.mid&&route()[0]!=='actions')location.hash='#/actions';else render(true);break}
   case 'newWait':{const n=prompt('Who are you waiting on?');if(n===null)break;const i=newAction({owner:n.trim()||'Someone'});UI.focus=`actions.${i}.text`;if(route()[0]!=='waiting')location.hash='#/waiting';else render(true);break}
   case 'doneAct':{const x=S.actions[I2];x.status=x.status==='done'?'prog':'done';post(`actions.${I2}.status`,x.status);save();render(true);break}
-  case 'delAct':if(confirm('Delete this action? Its REF will not be reused.')){S.actions.splice(I2,1);save();render(true)}break;
+  case 'delAct':UI.undo=JSON.stringify(S);S.actions.splice(I2,1);save();render(true);toast('Action deleted',true);break;
   case 'chase':{const x=S.actions[I2],n=+d.n;x.chased=(x.chased||0)>=n?n-1:n;if(el.tagName==='BUTTON')toast(`Chase ${x.chased}/3 logged for ${x.ref}`);save();render(true);break}
   case 'addTask':{const w=ensureWeek(monOf(d.d));w.days[d.d].push({t:'',done:false});save();UI.focus=`weeks.${monOf(d.d)}.days.${d.d}.${w.days[d.d].length-1}.t`;render(true);break}
   case 'delTask':{ensureWeek(monOf(d.d)).days[d.d].splice(+d.j,1);save();render(true);break}
