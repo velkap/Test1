@@ -68,6 +68,14 @@ body {
   padding: 32px 20px 64px;
 }
 
+.topbar-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .topbar h1 {
   margin: 0;
   font-size: 1.6rem;
@@ -182,6 +190,24 @@ body {
   margin-bottom: 14px;
 }
 
+.board-toolbar.secondary {
+  justify-content: flex-start;
+}
+
+#searchInput,
+#tagFilterSelect {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+#searchInput {
+  flex: 1 1 220px;
+}
+
 .filters {
   display: flex;
   gap: 6px;
@@ -289,8 +315,10 @@ body {
 .badge.priority-high { background: var(--red-soft); color: var(--red); }
 .badge.priority-medium { background: var(--accent-soft); color: var(--accent); }
 .badge.priority-low { background: var(--border); color: var(--text-muted); }
+.badge.tag-badge { background: var(--border); color: var(--text-muted); }
 
-.delete-btn {
+.delete-btn,
+.edit-btn {
   background: transparent;
   border: none;
   color: var(--text-muted);
@@ -303,6 +331,43 @@ body {
 
 .delete-btn:hover {
   color: var(--red);
+}
+
+.edit-btn:hover {
+  color: var(--accent);
+}
+
+.edit-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  flex: 1;
+  align-items: center;
+}
+
+.edit-form input,
+.edit-form select {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  color: var(--text);
+  font-size: 0.85rem;
+}
+
+.edit-form .edit-title {
+  flex: 1 1 180px;
+}
+
+.edit-form button[type="submit"] {
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .empty-state {
